@@ -149,19 +149,6 @@ const BASE_GUN_GRID_SPACING := 3.0
 const BASE_GUN_HEIGHT_ABOVE_PAD := 4.0
 const RECON_GUN_HEIGHT := 2.0
 
-# Per-team hull/turret material for lightning.tscn's Hull and Turret meshes
-# (see _spawn_craft) - deliberately separate resources rather than one shared
-# material tinted per team at spawn (contrast base_gun.gd/colorable_mesh.gd's
-# duplicate-then-tint pattern elsewhere), since these are expected to grow
-# into genuinely different per-team designs later, not just different colors
-# of the same texture.
-const TEAM_CRAFT_MATERIALS := {
-	"team_red": preload("res://Materials/PBR/digi_red.tres"),
-	"team_green": preload("res://Materials/PBR/digi_green.tres"),
-	"team_blue": preload("res://Materials/PBR/digi_blue.tres"),
-	"team_gray": preload("res://Materials/PBR/digi_gray.tres"),
-}
-
 @onready var base_guns_container: Node3D = $BaseGuns
 
 # "Universe juice" (name's a placeholder) - a team-wide resource that gates

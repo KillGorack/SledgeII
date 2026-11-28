@@ -4,9 +4,9 @@ extends Node3D
 @export_range(0.0, 1.0) var start_time_of_day: float = 0.3
 @export var sun_azimuth_dir: Vector2 = Vector2(1, 0)
 
-const SKY_TOP_DAY := Color(0.51319635, 0.55616623, 0.7278104)
-const SKY_HORIZON_DAY := Color(0.79732156, 0.606513, 0.50890225)
-const GROUND_DAY := Color(0.22134113, 0.16245908, 0.11599592)
+const SKY_TOP_DAY := Color(0.18, 0.23, 0.42)
+const SKY_HORIZON_DAY := Color(0.94, 0.54, 0.29)
+const GROUND_DAY := Color(0.23, 0.15, 0.15)
 
 const SKY_TOP_SUNSET := Color(0.15, 0.10, 0.35)
 const SKY_HORIZON_SUNSET := Color(0.95, 0.45, 0.25)

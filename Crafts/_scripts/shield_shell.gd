@@ -15,7 +15,8 @@ class_name ShieldShell
 
 const SHELL_MATERIAL := preload("res://Materials/Shaders/shield_shell.tres")
 const GROUP := &"shield_shell"
-# Which meshes get a shell (paths under the craft).
+# Which meshes get a shell (paths under the craft); each shell also covers the extra pieces under that node
+# (CraftBuilder.PART_GROUP).
 const MESH_PATHS := ["Hull", "Turret", "Turret/Barrel"]
 # How fast the shown amount follows the real one (1/s): the shield fades in/out and eases instead of snapping.
 const FOLLOW_RATE := 4.0
@@ -28,7 +29,7 @@ const FLICKER_AMOUNT := 0.15
 const PULSE_STRENGTH := 0.5
 const PULSE_DECAY := 6.0
 
-# Mesh -> its smoothed copy, shared by every craft of the same model.
+# The pieces' meshes -> their smoothed shell mesh, shared by every craft of the same model.
 static var _smooth_cache: Dictionary = {}
 
 var _health: Node
@@ -53,11 +54,21 @@ func _setup(craft: Node3D) -> void:
 	_material = SHELL_MATERIAL.duplicate() as ShaderMaterial
 	for path in MESH_PATHS:
 		var mesh_node := craft.get_node_or_null(path) as MeshInstance3D
-		if mesh_node == null or mesh_node.mesh == null:
+		if mesh_node == null:
+			continue
+		# The node's own mesh plus the extra pieces CraftBuilder hung under it, as ONE mesh, so the pieces share
+		# normals where they touch and their shells don't part at the seams.
+		var pieces: Array = [] # [Mesh, Transform3D relative to mesh_node]
+		if mesh_node.mesh != null:
+			pieces.append([mesh_node.mesh, Transform3D.IDENTITY])
+		for child in mesh_node.get_children():
+			if child is MeshInstance3D and child.is_in_group(CraftBuilder.PART_GROUP) and child.mesh != null:
+				pieces.append([child.mesh, child.transform])
+		if pieces.is_empty():
 			continue
 		var shell := MeshInstance3D.new()
 		shell.name = "ShieldShell"
-		shell.mesh = _smoothed(mesh_node.mesh)
+		shell.mesh = _smoothed(pieces)
 		shell.material_override = _material
 		shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		shell.visible = false
@@ -99,31 +110,43 @@ func _process(delta: float) -> void:
 #  - a hard-edged mesh has several normals at one corner (one per face), and
 #  - a mesh with several surfaces (one per material, like the tank hull) has a separate copy of every vertex on the
 #    border between two surfaces.
-# So the normals are averaged over every vertex at the same position across ALL surfaces. Only the shell uses this
-# copy; the tank's own mesh is untouched.
-static func _smoothed(src: Mesh) -> Mesh:
-	if _smooth_cache.has(src):
-		return _smooth_cache[src]
+#  - a model made of several pieces (the hull's stripe, rocker, bezels...) has a copy of every vertex where two pieces
+#    touch.
+# So the pieces are merged into one mesh (each moved by its transform) and the normals are averaged over every vertex
+# at the same position across ALL of it. Only the shell uses this copy; the tank's own meshes are untouched.
+static func _smoothed(pieces: Array) -> Mesh:
+	var cache_key := ""
+	for piece in pieces:
+		cache_key += "%d:%s;" % [(piece[0] as Mesh).get_instance_id(), piece[1]]
+	if _smooth_cache.has(cache_key):
+		return _smooth_cache[cache_key]
 	var sums: Dictionary = {} # quantized position -> summed (area-weighted) face normal, over every surface
-	var surfaces: Array = [] # the arrays of each triangle surface, kept for the second pass
-	for s in src.get_surface_count():
-		if src.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
-			continue
-		var arrays := src.surface_get_arrays(s)
-		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
-		@warning_ignore("integer_division")
-		var tri_count := indices.size() / 3 if indices.size() > 0 else verts.size() / 3
-		for t in tri_count:
-			var ia := indices[t * 3] if indices.size() > 0 else t * 3
-			var ib := indices[t * 3 + 1] if indices.size() > 0 else t * 3 + 1
-			var ic := indices[t * 3 + 2] if indices.size() > 0 else t * 3 + 2
-			# Godot's winding: this is the outward face normal, with the triangle's area as its length.
-			var face := (verts[ia] - verts[ic]).cross(verts[ia] - verts[ib])
-			for i in [ia, ib, ic]:
-				var key := _key(verts[i])
-				sums[key] = sums.get(key, Vector3.ZERO) + face
-		surfaces.append(arrays)
+	var surfaces: Array = [] # the arrays of each triangle surface (vertices already moved), kept for the second pass
+	for piece in pieces:
+		var src: Mesh = piece[0]
+		var xform: Transform3D = piece[1]
+		for s in src.get_surface_count():
+			if src.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
+				continue
+			var arrays := src.surface_get_arrays(s)
+			var verts: PackedVector3Array = xform * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+			arrays[Mesh.ARRAY_VERTEX] = verts
+			# Only what the shell shader needs; the source's tangents etc. would no longer match the moved vertices.
+			for slot in [Mesh.ARRAY_TANGENT, Mesh.ARRAY_COLOR, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_BONES, Mesh.ARRAY_WEIGHTS]:
+				arrays[slot] = null
+			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+			@warning_ignore("integer_division")
+			var tri_count := indices.size() / 3 if indices.size() > 0 else verts.size() / 3
+			for t in tri_count:
+				var ia := indices[t * 3] if indices.size() > 0 else t * 3
+				var ib := indices[t * 3 + 1] if indices.size() > 0 else t * 3 + 1
+				var ic := indices[t * 3 + 2] if indices.size() > 0 else t * 3 + 2
+				# Godot's winding: this is the outward face normal, with the triangle's area as its length.
+				var face := (verts[ia] - verts[ic]).cross(verts[ia] - verts[ib])
+				for i in [ia, ib, ic]:
+					var key := _key(verts[i])
+					sums[key] = sums.get(key, Vector3.ZERO) + face
+			surfaces.append(arrays)
 	var out := ArrayMesh.new()
 	for arrays in surfaces:
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -134,7 +157,7 @@ static func _smoothed(src: Mesh) -> Mesh:
 			normals[i] = n.normalized() if n.length_squared() > 0.0 else Vector3.UP
 		arrays[Mesh.ARRAY_NORMAL] = normals
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	_smooth_cache[src] = out
+	_smooth_cache[cache_key] = out
 	return out
 
 

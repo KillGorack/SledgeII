@@ -9,39 +9,57 @@ const FLOOR_SENSOR_HEIGHT := 0.35
 const FLOOR_SENSOR_BELOW_HULL := 0.06
 const RAY_INSET_X := 0.75
 const RAY_Z_FRACTION := 0.35
-# The source art is dark (mean ~0.25), so the grayscale is lifted before the team tint multiplies it down again
-const GRAY_GAIN := 1.4
-# How much of the (very saturated) station color survives on the hull: 0 = plain gray, 1 = full color
-const TINT_STRENGTH := 0.45
+# Each team's tank paint: it replaces every camo surface on the tank (any surface whose material name contains
+# "cammo" - the Hull and Turret pieces); stripes, metal, pads, lights and glass keep the model's own.
+# Edit the look (colour, emission, ...) in these files; mines use the same ones (Weapons/_scripts/mine.gd).
+const TEAM_MATERIALS := {
+	"team_red": preload("res://Materials/PBR/digi_red.tres"),
+	"team_green": preload("res://Materials/PBR/digi_green.tres"),
+	"team_blue": preload("res://Materials/PBR/digi_blue.tres"),
+	"team_gray": preload("res://Materials/PBR/digi_gray.tres"),
+}
+# The models' red stripe material would put red on every team's tank, so any surface whose material name contains
+# "stripe" (the stripe, bezels, ledges...) is painted plain gun metal instead.
+const STRIPE_MATERIAL := preload("res://Materials/PBR/Gun_Metal.tres")
 
-# "<model path>|<team>" -> Array[Material] (per surface). The tank textures are
-# a few dozen pixels square, so recoloring one is trivially cheap, but only once.
-static var _tinted: Dictionary = {}
-static var _gray: Dictionary = {}
+
+# Groups the extra meshes added to the hull and turret, so ShieldShell gives them a skin too.
+const PART_GROUP := &"craft_part"
 
 
+# The model is any number of meshes. "Turret" (with whatever hangs under it - "Barrel" and any extras) turns; "Barrel"
+# (found anywhere) also tilts; every other mesh is part of the hull. The game's own Hull / Turret / Turret/Barrel
+# nodes set where things sit and pivot, so each piece is placed relative to its owner: hull extras relative to the
+# main hull piece ("Hull", or "Body" in older models), turret extras relative to the turret.
 static func build(craft: RigidBody3D, def: CraftDef, team: String) -> void:
 	var model := def.model.instantiate()
-	var body_src := model.get_node("Body") as MeshInstance3D
-	var turret_src := model.get_node_or_null("Turret") as MeshInstance3D
-	var barrel_src := model.get_node("Barrel") as MeshInstance3D
+	var parts := _parts(model)
+	var main_hull: MeshInstance3D = parts.hull[0]
+	var turret_src: MeshInstance3D = parts.turret
+	var barrel_src: MeshInstance3D = parts.barrel
 
 	var hull := craft.get_node("Hull") as MeshInstance3D
 	var turret := craft.get_node("Turret") as MeshInstance3D
 	var barrel := craft.get_node("Turret/Barrel") as MeshInstance3D
-	hull.mesh = body_src.mesh
+	hull.mesh = main_hull.mesh
 	turret.mesh = turret_src.mesh if turret_src else null
-	barrel.mesh = barrel_src.mesh
-	_apply_team_materials(hull, def, team)
-	_apply_team_materials(turret, def, team)
-	_apply_team_materials(barrel, def, team)
+	barrel.mesh = barrel_src.mesh if barrel_src else null
+	var painted: Array[MeshInstance3D] = [hull, turret, barrel]
+	var main_t := _model_transform(main_hull, model)
+	for part in parts.hull.slice(1):
+		painted.append(_add_part(hull, part, main_t.affine_inverse() * _model_transform(part, model)))
+	for part in parts.turret_extras:
+		painted.append(_add_part(turret, part, _model_transform(turret_src, model).affine_inverse() * _model_transform(part, model)))
+	for mi in painted:
+		_apply_team_material(mi, team)
 
-	var body_box := body_src.mesh.get_aabb()
+	var body_box := _hull_box(parts.hull, model)
 	var hull_points: PackedVector3Array
 	if def.collider:
 		hull_points = def.collider.get_faces()
 	else:
-		hull_points = body_src.mesh.get_faces()
+		for part in parts.hull:
+			hull_points.append_array(_model_transform(part, model) * part.mesh.get_faces())
 		if turret_src:
 			hull_points.append_array(turret_src.mesh.get_faces())
 	var top := body_box.end.y
@@ -85,51 +103,68 @@ static func build(craft: RigidBody3D, def: CraftDef, team: String) -> void:
 # How far above a marker's ground point the craft origin must sit to clear it.
 static func spawn_lift(def: CraftDef) -> float:
 	var model := def.model.instantiate()
-	var lift := -(model.get_node("Body") as MeshInstance3D).mesh.get_aabb().position.y + SPAWN_CLEARANCE
+	var lift := -_hull_box(_parts(model).hull, model).position.y + SPAWN_CLEARANCE
 	model.free()
 	return lift
 
 
-static func _apply_team_materials(mi: MeshInstance3D, def: CraftDef, team: String) -> void:
+# {hull: [MeshInstance3D, main piece first], turret, turret_extras: [...], barrel}
+static func _parts(model: Node) -> Dictionary:
+	var turret := model.find_child("Turret", true, false) as MeshInstance3D
+	var barrel := model.find_child("Barrel", true, false) as MeshInstance3D
+	var hull: Array[MeshInstance3D] = []
+	var turret_extras: Array[MeshInstance3D] = []
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		if mi == turret or mi == barrel or mi.mesh == null:
+			continue
+		if turret != null and turret.is_ancestor_of(mi):
+			turret_extras.append(mi)
+		elif mi.name == "Hull" or mi.name == "Body":
+			hull.push_front(mi)
+		else:
+			hull.append(mi)
+	return {"hull": hull, "turret": turret, "turret_extras": turret_extras, "barrel": barrel}
+
+
+# A node's transform relative to the model root (the model isn't in the tree, so no global_transform).
+static func _model_transform(node: Node3D, model: Node) -> Transform3D:
+	var t := Transform3D.IDENTITY
+	var n: Node = node
+	while n != null and n != model:
+		t = (n as Node3D).transform * t
+		n = n.get_parent()
+	return t
+
+
+# All hull pieces together, in the main hull piece's space (that is where the game's Hull node puts them).
+static func _hull_box(hull_parts: Array, model: Node) -> AABB:
+	var main_inv := _model_transform(hull_parts[0], model).affine_inverse()
+	var box := AABB()
+	for i in hull_parts.size():
+		var part: MeshInstance3D = hull_parts[i]
+		var part_box: AABB = (main_inv * _model_transform(part, model)) * part.mesh.get_aabb()
+		box = part_box if i == 0 else box.merge(part_box)
+	return box
+
+
+static func _add_part(owner: Node3D, src: MeshInstance3D, local: Transform3D) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = src.name
+	mi.mesh = src.mesh
+	mi.transform = local
+	mi.add_to_group(PART_GROUP)
+	owner.add_child(mi)
+	return mi
+
+
+static func _apply_team_material(mi: MeshInstance3D, team: String) -> void:
 	if mi.mesh == null:
 		return
-	var key := "%s|%s|%s" % [def.id, team, mi.name]
-	if not _tinted.has(key):
-		var list: Array[Material] = []
-		for s in mi.mesh.get_surface_count():
-			list.append(_team_material(mi.mesh.surface_get_material(s), def, team))
-		_tinted[key] = list
-	var mats: Array = _tinted[key]
-	for s in mats.size():
-		mi.set_surface_override_material(s, mats[s])
-
-
-# The painted texture is flattened to grayscale once per source material and the
-# team color is applied as the material's albedo tint, so all four teams share
-# one texture per surface and hue never has to be "shifted" (which wrecked
-# near-gray and red pixels).
-static func _team_material(src: Material, _def: CraftDef, team: String) -> Material:
-	var std := src as StandardMaterial3D
-	if std == null or std.albedo_texture == null:
-		return src
-	var out := std.duplicate() as StandardMaterial3D
-	out.albedo_texture = _gray_texture(std.albedo_texture)
-	out.albedo_color = Color.WHITE.lerp(ReconStation.render_color_for_team(team), TINT_STRENGTH)
-	return out
-
-
-static func _gray_texture(source: Texture2D) -> Texture2D:
-	if _gray.has(source):
-		return _gray[source]
-	var image := source.get_image()
-	if image.is_compressed():
-		image.decompress()
-	image.convert(Image.FORMAT_RGBA8)
-	for y in image.get_height():
-		for x in image.get_width():
-			var c := image.get_pixel(x, y)
-			var v := minf(c.get_luminance() * GRAY_GAIN, 1.0)
-			image.set_pixel(x, y, Color(v, v, v, c.a))
-	var tex := ImageTexture.create_from_image(image)
-	_gray[source] = tex
-	return tex
+	var material: Material = TEAM_MATERIALS.get(team, TEAM_MATERIALS["team_gray"])
+	for s in mi.mesh.get_surface_count():
+		var own := mi.mesh.surface_get_material(s)
+		var own_name := own.resource_name.to_lower() if own != null else ""
+		if own_name.contains("cammo"):
+			mi.set_surface_override_material(s, material)
+		elif own_name.contains("stripe"):
+			mi.set_surface_override_material(s, STRIPE_MATERIAL)
