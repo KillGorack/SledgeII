@@ -368,10 +368,6 @@ theme_override_constants/margin_top = 20
 theme_override_constants/margin_right = 20
 theme_override_constants/margin_bottom = 20
 script = ExtResource("sound_panel")
-theme_override_constants/margin_left = 20
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 20
-theme_override_constants/margin_bottom = 20
 metadata/_tab_index = 0
 
 [node name="Video" type="MarginContainer" parent="Layout/Stage/Settings/Body/Tabs" unique_id=1838845534]
@@ -382,10 +378,6 @@ theme_override_constants/margin_top = 20
 theme_override_constants/margin_right = 20
 theme_override_constants/margin_bottom = 20
 script = ExtResource("video_panel")
-theme_override_constants/margin_left = 20
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 20
-theme_override_constants/margin_bottom = 20
 metadata/_tab_index = 1
 
 [node name="Inputs" type="MarginContainer" parent="Layout/Stage/Settings/Body/Tabs" unique_id=729349995]
@@ -396,10 +388,6 @@ theme_override_constants/margin_top = 20
 theme_override_constants/margin_right = 20
 theme_override_constants/margin_bottom = 20
 script = ExtResource("keybind_panel")
-theme_override_constants/margin_left = 20
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 20
-theme_override_constants/margin_bottom = 20
 metadata/_tab_index = 2
 
 [node name="Credits" type="PanelContainer" parent="Layout/Stage" unique_id=145186606]

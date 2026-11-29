@@ -329,6 +329,11 @@ func _hide_own_body() -> void:
 	var self_layer_bit := 1 << (SELF_RENDER_LAYER - 1)
 	for mesh in _find_mesh_instances(body):
 		mesh.layers = self_layer_bit
+	# The hover glow under your own pads (CraftBuilder._add_hover_glow) is for other players to see.
+	# (The ripple band is a MeshInstance3D under the Hull, so the loop above already hid it.)
+	var glow := body.get_node_or_null("Hull/HoverGlow") as Decal
+	if glow:
+		glow.layers = self_layer_bit
 
 
 

@@ -21,6 +21,29 @@ const TEAM_MATERIALS := {
 # The models' red stripe material would put red on every team's tank, so any surface whose material name contains
 # "stripe" (the stripe, bezels, ledges...) is painted plain gun metal instead.
 const STRIPE_MATERIAL := preload("res://Materials/PBR/Gun_Metal.tres")
+# Any surface whose material name contains "hoverpad" gets this (grey texture, emissive), tinted and lit in the team
+# colour - the same colour as the glow under it. Edit the look in the file; the colour is set per team here.
+const PAD_MATERIAL := preload("res://Materials/PBR/hover_pad.tres")
+static var _pad_materials := {}
+# Team-coloured glow cast on the ground under the hover pads (any surface whose material name contains "hoverpad"),
+# so the hover gap reads as thrust. Its texture is the pads' own footprint, grown by GLOW_MARGIN and blurred.
+const GLOW_MARGIN := 0.2
+const GLOW_BLUR := 0.06
+const GLOW_PIXEL := 0.01
+# Full glow on ground right under the pads, fading to none GLOW_REACH below them (per pixel, so a tank with its
+# nose up keeps a full glow at the back and a fading one toward the front). GLOW_FALLOFF > 1 fades faster near the pads.
+const GLOW_REACH := 0.2
+const GLOW_FALLOFF := 1.5
+const GLOW_ENERGY := 2.0
+static var _glow_textures := {}
+# Heat ripple: an invisible band around the pad outline (pushed out RIPPLE_OUTSET) that bends what is behind it,
+# from RIPPLE_BELOW under the pads (into the ground) to RIPPLE_ABOVE up the hull. Look: Materials/hover_ripple.tres.
+const RIPPLE_MATERIAL := preload("res://Materials/hover_ripple.tres")
+const RIPPLE_NODE := &"HoverRipple"
+const RIPPLE_OUTSET := 0.02
+const RIPPLE_BELOW := 0.1
+const RIPPLE_ABOVE := 0.05
+static var _ripple_meshes := {}
 
 
 # Groups the extra meshes added to the hull and turret, so ShieldShell gives them a skin too.
@@ -52,6 +75,10 @@ static func build(craft: RigidBody3D, def: CraftDef, team: String) -> void:
 		painted.append(_add_part(turret, part, _model_transform(turret_src, model).affine_inverse() * _model_transform(part, model)))
 	for mi in painted:
 		_apply_team_material(mi, team)
+	var pad_faces := _hover_pad_faces(hull, painted)
+	if not pad_faces.is_empty():
+		_add_hover_glow(hull, pad_faces, def.id, team)
+		_add_hover_ripple(hull, pad_faces, def.id)
 
 	var body_box := _hull_box(parts.hull, model)
 	var hull_points: PackedVector3Array
@@ -168,3 +195,157 @@ static func _apply_team_material(mi: MeshInstance3D, team: String) -> void:
 			mi.set_surface_override_material(s, material)
 		elif own_name.contains("stripe"):
 			mi.set_surface_override_material(s, STRIPE_MATERIAL)
+		elif own_name.contains("hoverpad"):
+			mi.set_surface_override_material(s, _pad_material(team))
+
+
+static func _pad_material(team: String) -> StandardMaterial3D:
+	if not _pad_materials.has(team):
+		var material := PAD_MATERIAL.duplicate() as StandardMaterial3D
+		var colour := ReconStation.render_color_for_team(team)
+		material.albedo_color = colour
+		material.emission = colour
+		_pad_materials[team] = material
+	return _pad_materials[team]
+
+
+# The hover pad triangles (any surface whose material name contains "hoverpad"), in the Hull node's space.
+static func _hover_pad_faces(hull: MeshInstance3D, parts: Array[MeshInstance3D]) -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	for mi in parts:
+		if mi.mesh == null or mi.get_parent() != hull and mi != hull:
+			continue
+		var t := Transform3D.IDENTITY if mi == hull else mi.transform
+		for s in mi.mesh.get_surface_count():
+			var mat := mi.mesh.surface_get_material(s)
+			if mat != null and mat.resource_name.to_lower().contains("hoverpad"):
+				var arrays := mi.mesh.surface_get_arrays(s)
+				var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+				var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+				if indices.is_empty():
+					for v in verts:
+						faces.append(t * v)
+				else:
+					for i in indices:
+						faces.append(t * verts[i])
+	return faces
+
+
+# One emissive decal under the hull, shaped like the hover pads, pointing down onto the ground.
+static func _add_hover_glow(hull: MeshInstance3D, faces: PackedVector3Array, id: StringName, team: String) -> void:
+	var box := AABB(faces[0], Vector3.ZERO)
+	for v in faces:
+		box = box.expand(v)
+	box = box.grow(GLOW_MARGIN)
+	if not _glow_textures.has(id):
+		_glow_textures[id] = _glow_texture(faces, box)
+	var decal := Decal.new()
+	decal.name = "HoverGlow"
+	decal.texture_emission = _glow_textures[id]
+	decal.modulate = ReconStation.render_color_for_team(team)
+	decal.emission_energy = GLOW_ENERGY
+	# A decal fades from its box's middle plane outward, so the middle sits just under the pads. The upper half (up
+	# into the tank) fades out at once so it never lights the tank itself.
+	decal.size = Vector3(box.size.x, GLOW_REACH * 2.0, box.size.z)
+	decal.position = Vector3(box.get_center().x, box.position.y + GLOW_MARGIN - 0.01, box.get_center().z)
+	decal.lower_fade = GLOW_FALLOFF
+	decal.upper_fade = 1000.0
+	hull.add_child(decal)
+
+
+# The pads' top-down footprint (x right, z down the image), blurred so the decal has no hard edge.
+static func _glow_texture(faces: PackedVector3Array, box: AABB) -> ImageTexture:
+	var w := ceili(box.size.x / GLOW_PIXEL)
+	var h := ceili(box.size.z / GLOW_PIXEL)
+	var mask := PackedFloat32Array()
+	mask.resize(w * h)
+	for y in h:
+		for x in w:
+			var p := Vector2(box.position.x + (x + 0.5) * GLOW_PIXEL, box.position.z + (y + 0.5) * GLOW_PIXEL)
+			for i in range(0, faces.size(), 3):
+				if Geometry2D.point_is_inside_triangle(p, Vector2(faces[i].x, faces[i].z), Vector2(faces[i + 1].x, faces[i + 1].z), Vector2(faces[i + 2].x, faces[i + 2].z)):
+					mask[y * w + x] = 1.0
+					break
+	var r := maxi(1, roundi(GLOW_BLUR / GLOW_PIXEL))
+	for _pass in 3:
+		mask = _box_blur(mask, w, h, r, 1, w)
+		mask = _box_blur(mask, w, h, r, w, h)
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	for y in h:
+		for x in w:
+			var m := mask[y * w + x]
+			img.set_pixel(x, y, Color(m, m, m, m))
+	return ImageTexture.create_from_image(img)
+
+
+# One direction of a box blur: step is 1 along rows, w along columns; length is the row or column length.
+static func _box_blur(src: PackedFloat32Array, w: int, h: int, r: int, step: int, length: int) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(src.size())
+	var lines := h if step == 1 else w
+	var line_step := w if step == 1 else 1
+	for line in lines:
+		var base := line * line_step
+		for i in length:
+			var sum := 0.0
+			for k in range(-r, r + 1):
+				var j := clampi(i + k, 0, length - 1)
+				sum += src[base + j * step]
+			out[base + i * step] = sum / (2 * r + 1)
+	return out
+
+
+# The heat ripple band: one vertical wall around each pad island's outline.
+static func _add_hover_ripple(hull: MeshInstance3D, faces: PackedVector3Array, id: StringName) -> void:
+	if not _ripple_meshes.has(id):
+		_ripple_meshes[id] = _ripple_mesh(faces)
+	var mi := MeshInstance3D.new()
+	mi.name = RIPPLE_NODE
+	mi.mesh = _ripple_meshes[id]
+	mi.material_override = RIPPLE_MATERIAL
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hull.add_child(mi)
+
+
+static func _ripple_mesh(faces: PackedVector3Array) -> ArrayMesh:
+	var pad_y := faces[0].y
+	# Merge the pad triangles into outlines (one per separate pad).
+	var islands: Array[PackedVector2Array] = []
+	for i in range(0, faces.size(), 3):
+		var poly := PackedVector2Array([Vector2(faces[i].x, faces[i].z), Vector2(faces[i + 1].x, faces[i + 1].z), Vector2(faces[i + 2].x, faces[i + 2].z)])
+		var k := 0
+		while k < islands.size():
+			var merged := Geometry2D.merge_polygons(islands[k], poly)
+			if merged.size() == 1:
+				poly = merged[0]
+				islands.remove_at(k)
+				k = 0
+			else:
+				k += 1
+		islands.append(poly)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var bottom := pad_y - RIPPLE_BELOW
+	var top := pad_y + RIPPLE_ABOVE
+	for island in islands:
+		for outline in Geometry2D.offset_polygon(island, RIPPLE_OUTSET, Geometry2D.JOIN_ROUND):
+			if Geometry2D.is_polygon_clockwise(outline):
+				continue
+			var along := 0.0
+			for i in outline.size():
+				var a := outline[i]
+				var b := outline[(i + 1) % outline.size()]
+				var length := a.distance_to(b)
+				var normal := Vector3(b.y - a.y, 0.0, a.x - b.x).normalized()
+				var quad := [
+					[Vector3(a.x, bottom, a.y), Vector2(along, 0.0)],
+					[Vector3(b.x, bottom, b.y), Vector2(along + length, 0.0)],
+					[Vector3(b.x, top, b.y), Vector2(along + length, 1.0)],
+					[Vector3(a.x, top, a.y), Vector2(along, 1.0)],
+				]
+				for corner in [0, 1, 2, 0, 2, 3]:
+					st.set_normal(normal)
+					st.set_uv(quad[corner][1])
+					st.add_vertex(quad[corner][0])
+				along += length
+	return st.commit()

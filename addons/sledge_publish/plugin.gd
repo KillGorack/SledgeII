@@ -1,7 +1,7 @@
 @tool
 extends EditorPlugin
 
-# Project > Tools > "Publish Sledge 2 ...". Runs ~/dev/tanarus/pipeline/publish_sledge.py
+# Project > Tools > "Publish Sledge 2 ...". Runs ~/dev/godot/_publish_workflows/publish_game.py --game sledge
 # (export both builds, zip them, replace the Linux/Windows builds on Portal-X) and
 # prints its output in the editor's Output panel. The real runs ask first.
 #
@@ -10,7 +10,7 @@ extends EditorPlugin
 
 # Brings back the dry-run, local-site and zip-only entries (see _extra_items).
 const SHOW_EXTRA_ITEMS := false
-const SCRIPT_REL := "dev/tanarus/pipeline/publish_sledge.py"
+const SCRIPT_REL := "dev/godot/_publish_workflows/publish_game.py"
 
 var _confirm: ConfirmationDialog
 var _done: AcceptDialog
@@ -79,7 +79,7 @@ func _start(args: PackedStringArray) -> void:
 		return
 	# The export reads the files on disk, so save what's open first.
 	EditorInterface.save_all_scenes()
-	var full_args := PackedStringArray([script_path, "--project", ProjectSettings.globalize_path("res://")])
+	var full_args := PackedStringArray([script_path, "--game", "sledge", "--project", ProjectSettings.globalize_path("res://")])
 	full_args.append_array(args)
 	print("Sledge publish: python3 %s" % " ".join(full_args.slice(1)))
 	print("Sledge publish: running - this takes a minute or two...")

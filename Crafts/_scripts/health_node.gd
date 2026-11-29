@@ -624,6 +624,8 @@ func _set_frost(on: bool, instant: bool = false) -> void:
 		for mesh in body.find_children("*", "MeshInstance3D", true, false):
 			if mesh.is_in_group(ShieldShell.GROUP):
 				continue # the shield skin is not part of the tank that freezes
+			if mesh.name == CraftBuilder.RIPPLE_NODE:
+				continue # nor is the heat ripple band around the pads
 			if not _saved_overlays.has(mesh):
 				_saved_overlays[mesh] = mesh.material_overlay
 			mesh.material_overlay = _frost_mat()
