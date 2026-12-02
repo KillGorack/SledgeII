@@ -60,6 +60,11 @@ func _ready() -> void:
 	_base_saturation = environment.adjustment_saturation
 	_base_fog_density = environment.volumetric_fog_density
 	_base_glow_intensity = environment.glow_intensity
+	# Settings > Video (the environment resource is shared, so each is set both ways)
+	environment.sdfgi_enabled = VideoSettings.is_on("gi")
+	environment.volumetric_fog_enabled = VideoSettings.is_on("volumetric_fog")
+	environment.glow_enabled = VideoSettings.is_on("glow")
+	environment.sky.process_mode = VideoSettings.SKY_MODES[clampi(int(VideoSettings.values.sky_updates), 0, VideoSettings.SKY_MODES.size() - 1)][1]
 	time_of_day = start_time_of_day
 	_update_sun()
 

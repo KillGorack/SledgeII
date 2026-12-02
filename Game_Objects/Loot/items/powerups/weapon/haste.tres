@@ -18,6 +18,6 @@ item_name = "Haste"
 description = "Always underestimated. Everything doubles, just from the speed of things."
 sheet_row = 8
 sheet = ExtResource("4_mes5h")
-color = Color(0.2, 0.9, 0.7, 1)
+color = Color(0, 0.61960787, 0.73333335, 1)
 pickup_sound = ExtResource("3_snd")
 drop_weight = 0.25

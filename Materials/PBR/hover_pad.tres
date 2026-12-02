@@ -1,11 +1,10 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://5uowvr2cdiud"]
 
-[ext_resource type="Texture2D" path="res://Materials/Textures/HoverPad/hover_pad_gray.png" id="1_tex"]
+[ext_resource type="Texture2D" uid="uid://c11m0bkeo5bx6" path="res://Materials/Textures/HoverPad/hover_pad_gray.png" id="1_tex"]
 
 [resource]
 cull_mode = 2
 albedo_texture = ExtResource("1_tex")
 roughness = 0.5
 emission_enabled = true
-emission_energy_multiplier = 1.0
 emission_texture = ExtResource("1_tex")

@@ -4,6 +4,9 @@ var delay_time = 0.075
 
 
 func _ready():
+	if not VideoSettings.is_on("lights"): # Settings > Video > Light sources
+		visible = false
+		return
 	start_timer()
 
 func start_timer():

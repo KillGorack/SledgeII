@@ -76,7 +76,7 @@ static func build(craft: RigidBody3D, def: CraftDef, team: String) -> void:
 	for mi in painted:
 		_apply_team_material(mi, team)
 	var pad_faces := _hover_pad_faces(hull, painted)
-	if not pad_faces.is_empty():
+	if not pad_faces.is_empty() and VideoSettings.is_on("hover_effect"):
 		_add_hover_glow(hull, pad_faces, def.id, team)
 		_add_hover_ripple(hull, pad_faces, def.id)
 

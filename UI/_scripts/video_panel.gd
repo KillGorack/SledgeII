@@ -37,6 +37,12 @@ func _ready() -> void:
 	_picker(quality, "screen_aa", "Anti-aliasing (screen space)", VideoSettings.SCREEN_AA_MODES)
 	_picker(quality, "shadow_size", "Shadow resolution", VideoSettings.SHADOW_SIZES)
 	_picker(quality, "shadow_softness", "Shadow edges", VideoSettings.SHADOW_SOFTNESS)
+	_picker(quality, "lights", "Light sources", VideoSettings.ON_OFF)
+	_picker(quality, "hover_effect", "Hover pad effect", VideoSettings.ON_OFF)
+	_picker(quality, "gi", "Global illumination", VideoSettings.ON_OFF)
+	_picker(quality, "volumetric_fog", "Volumetric fog", VideoSettings.ON_OFF)
+	_picker(quality, "glow", "Glow", VideoSettings.ON_OFF)
+	_picker(quality, "sky_updates", "Sky updates", VideoSettings.SKY_MODES)
 	var scale_name := Label.new()
 	scale_name.text = "3D render scale"
 	quality.add_child(scale_name)

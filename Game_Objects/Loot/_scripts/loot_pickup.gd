@@ -50,9 +50,10 @@ func _ready() -> void:
 			coin.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 			coin.autoplay = "default"
 			_visual.add_child(coin)
-			var light := OmniLight3D.new()
-			light.light_color = item.color
-			_visual.add_child(light)
+			if VideoSettings.is_on("lights"):
+				var light := OmniLight3D.new()
+				light.light_color = item.color
+				_visual.add_child(light)
 		else:
 			var mat := StandardMaterial3D.new()
 			mat.albedo_color = item.color
