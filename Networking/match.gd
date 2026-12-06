@@ -197,6 +197,7 @@ var gun_control: GunController = null
 # until then.
 var _env: Node3D = null
 var _map_ready: bool = false
+var _map_root: Node = null # the loaded map, for _bake_bot_navigation
 var _pending_unfreeze: Array = []
 
 
@@ -596,6 +597,7 @@ func _load_map() -> void:
 
 
 func _finish_map_setup(map_instance: Node) -> void:
+	_map_root = map_instance
 	await _prewarm_effect_shaders()
 	_apply_custom_environment(map_instance)
 	_spawn_recon_stations(map_instance)
@@ -1544,6 +1546,7 @@ const BOT_NAMES := ["Arch", "Debian", "Fedora", "Gentoo", "Mint", "Ubuntu", "Sla
 func _add_bots(per_team: int) -> void:
 	if per_team <= 0:
 		return
+	_bake_bot_navigation()
 	var crafts := NetworkManager.allowed_crafts()
 	var names := BOT_NAMES.duplicate()
 	names.shuffle()
@@ -1561,6 +1564,31 @@ func _add_bots(per_team: int) -> void:
 			_peer_names[bot_id] = bot_name
 			_announce("%s has entered the arena." % _colored_name(bot_id, bot_name))
 	_push_roster()
+
+
+# A navigation mesh of where a craft can drive, built from the map's collision, so bots can plan a route (see
+# bot_brain.gd::_next_waypoint). Built in the background; until it is ready, and on a map it can't be built for, bots
+# steer by feel alone.
+func _bake_bot_navigation() -> void:
+	if _map_root == null:
+		return
+	var nav := NavigationMesh.new()
+	nav.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
+	nav.geometry_collision_mask = 1 << (Utilities.GROUP_LAYER_SCOPE["world"]["layer"] - 1)
+	nav.cell_size = 0.2
+	nav.cell_height = 0.1
+	nav.agent_radius = 0.6 # half the craft's width, plus a little
+	nav.agent_height = 1.0
+	nav.agent_max_climb = 0.3
+	nav.agent_max_slope = 45.0
+	var source := NavigationMeshSourceGeometryData3D.new()
+	NavigationServer3D.parse_source_geometry_data(nav, source, _map_root)
+	var region := NavigationRegion3D.new()
+	region.name = "BotNavigation"
+	_map_root.add_child(region)
+	NavigationServer3D.bake_from_source_geometry_data_async(nav, source, func():
+		if is_instance_valid(region):
+			region.set_deferred("navigation_mesh", nav))
 
 
 # The teams this map has a base for (all four if it has none, and players spawn at its fallback points).

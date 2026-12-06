@@ -145,6 +145,8 @@ var _genre_filter: OptionButton
 # The host screen's choices, saved when Host is pressed and restored on the
 # next visit - even after a restart. See _save_host_settings.
 const HOST_SETTINGS_PATH := "user://host_settings.cfg"
+# The map list's origin and genre filters, kept in the same file (own section) as soon as they change.
+const MAP_FILTERS_SECTION := "map_filters"
 var selected_game_row = null
 @onready var _host_picker: OptionButton = %HostVehiclePicker
 @onready var _join_picker: OptionButton = %JoinVehiclePicker
@@ -974,6 +976,9 @@ func _apply_ticks(list: CheckList, key: String, setup: Dictionary, list_name: St
 
 func _save_host_settings() -> void:
 	var cfg := ConfigFile.new()
+	cfg.load(HOST_SETTINGS_PATH) # keeps the map filters' section; nothing there yet is fine
+	if cfg.has_section("host"):
+		cfg.erase_section("host")
 	cfg.set_value("host", "map_file_id", selected_map_file_id)
 	cfg.set_value("host", "preset", _preset_name)
 	var setup := _capture_setup()
@@ -1547,9 +1552,12 @@ func _build_level_filters() -> void:
 		_origin_filter.add_item(origin)
 	_genre_filter = OptionButton.new()
 	_genre_filter.add_item("All genres")
+	_select_item_text(_origin_filter, _saved_map_filter("origin"))
 	for filter in [_origin_filter, _genre_filter]:
 		filter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		filter.item_selected.connect(func(_i): _fill_levels_tree())
+		filter.item_selected.connect(func(_i):
+			_save_map_filters()
+			_fill_levels_tree())
 		bar.add_child(filter)
 	# The list is fetched at login; levels approved since then show up on a refresh.
 	var refresh := Button.new()
@@ -1560,10 +1568,38 @@ func _build_level_filters() -> void:
 	bar.add_child(refresh)
 
 
+# A map filter's pick as last saved ("" = all).
+func _saved_map_filter(key: String) -> String:
+	var cfg := ConfigFile.new()
+	if cfg.load(HOST_SETTINGS_PATH) != OK:
+		return ""
+	return str(cfg.get_value(MAP_FILTERS_SECTION, key, ""))
+
+
+func _save_map_filters() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(HOST_SETTINGS_PATH) # the host section stays as it is
+	cfg.set_value(MAP_FILTERS_SECTION, "origin", _origin_filter.get_item_text(_origin_filter.selected) if _origin_filter.selected > 0 else "")
+	cfg.set_value(MAP_FILTERS_SECTION, "genre", _genre_filter.get_item_text(_genre_filter.selected) if _genre_filter.selected > 0 else "")
+	var err := cfg.save(HOST_SETTINGS_PATH)
+	if err != OK:
+		push_warning("Couldn't save the map filters (%s)" % error_string(err))
+
+
+func _select_item_text(picker: OptionButton, text: String) -> void:
+	for i in picker.item_count:
+		if picker.get_item_text(i) == text:
+			picker.select(i)
+			return
+
+
 func populate_levels_tree(response_data):
 	_level_rows = response_data.data
-	# Genres come from what the server actually lists, keeping the current pick if it is still there.
+	# Genres come from what the server actually lists, keeping the current pick if it is still there
+	# (on the first fill, the one saved from last time).
 	var picked := _genre_filter.get_item_text(_genre_filter.selected) if _genre_filter.selected > 0 else ""
+	if _genre_filter.item_count == 1:
+		picked = _saved_map_filter("genre")
 	var genres: Array[String] = []
 	for map_item in _level_rows:
 		var genre := str(map_item.tan_genre)

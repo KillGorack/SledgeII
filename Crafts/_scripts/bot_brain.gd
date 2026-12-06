@@ -5,8 +5,12 @@ extends Node
 # match.gd::_spawn_craft); movement.gd reads the outputs below every physics tick exactly where it would otherwise
 # read the keys, so a bot drives with the same physics, speeds and limits as a player.
 #
-# No navigation mesh: the maps have none and are not built for one. Instead the bot steers straight at a goal and
-# feels its way with three short rays fanned out ahead (walls, crafts, and drops it would fall down). When something
+# Route: the host builds a navigation mesh from the map's collision when bots join (match.gd::_bake_bot_navigation);
+# the bot follows a path over it one waypoint at a time, so it keeps to walkways and upper levels instead of driving
+# straight at a goal and off the edge. A goal it can't reach (an enemy on another level) takes it as near as the
+# mesh goes, where it stops and fights from. It won't strafe or back off the mesh either. Until the mesh is ready, or
+# on a map it can't be built for, it steers straight at the goal by feel alone.
+# Either way it feels its way with three short rays fanned out ahead (walls, crafts, and drops it would fall down). When something
 # blocks the way it picks a side and follows the obstacle round until the straight line to the goal is open again
 # (steering at the goal and away from a wall at the same time just parks it facing the wall). Still going nowhere
 # after that: it backs out, turns, and tries the other side.
@@ -29,6 +33,7 @@ var weapon_index: int = 0 # which of the craft's weapons to use
 
 # --- Tuning ---------------------------------------------------------------------------------------------------
 const THINK_SECONDS := 0.1 # how often it re-plans; the outputs hold in between
+const START_STAGGER_SECONDS := 2.0 # bots of a team leave the base this far apart, not all at once
 const ENGAGE_RANGE := 60.0 # enemy crafts closer than this become the goal
 const FIGHT_RANGE_MAX := 25.0 # closes to within this of an enemy (or nearer, for a short-range weapon) ...
 const FIGHT_RANGE_MIN := 10.0 # ... but never plans to fight nearer than this
@@ -66,6 +71,8 @@ const FEELER_HEIGHT := 0.15 # above the craft's origin, so the floor itself does
 const STEEP_NORMAL_Y := 0.6 # a hit surface flatter than this is a ramp to drive up, not a wall
 const DROP_LOOK_AHEAD := 2.5 # checks for a drop this far ahead
 const DROP_MAX := 2.0 # deeper than this is a drop to avoid (falls hurt)
+const EDGE_BRAKE := 1.2 # a drop this close (plus EDGE_BRAKE_PER_SPEED per m/s) the way it is driving stops it driving on
+const EDGE_BRAKE_PER_SPEED := 0.3
 const STUCK_SPEED := 0.25 # m/s; trying to drive but slower than this for STUCK_SECONDS = stuck
 const STUCK_SECONDS := 1.5
 const BACKUP_SECONDS := 1.2
@@ -74,6 +81,12 @@ const BLOCKED_FRACTION := 0.6 # something nearer than this much of the feeler le
 const DETOUR_MIN_SECONDS := 0.8 # follows an obstacle at least this long before heading for the goal again
 const DETOUR_MAX_SECONDS := 8.0 # gives up going round after this long (and picks another goal if wandering)
 const DETOUR_CLEAR := 6.0 # the line to the goal counts as open when it is clear this far (or all the way)
+const PATH_REFRESH_SECONDS := 0.5 # re-plans the route this often (and whenever the goal moves)
+const NO_ROUTE_RETRY_SECONDS := 3.0 # after finding no route, waits this long before asking again (each miss logs an engine error)
+const WAYPOINT_REACHED := 1.5 # moves on to the next waypoint this close
+const PATH_END_MISS := 2.0 # a route ending further than this from the goal doesn't reach it
+const ON_MESH_LOOK := 3.0 # before strafing or backing off, checks there is mesh this far that way
+const ON_MESH_TOLERANCE := 1.0 # within this (sideways) of the mesh counts as on it
 
 var craft: RigidBody3D
 var _health: Node
@@ -99,6 +112,12 @@ var _strafe_side: float = 1.0
 var _strafe_switch_at: float = 0.0
 var _aim_error := Vector2.ZERO # degrees (yaw, pitch)
 var _aim_error_at: float = 0.0
+var _path := PackedVector3Array()
+var _path_index: int = 0
+var _path_goal := Vector3.INF
+var _path_at: float = -INF
+var _path_ends_short: bool = false # the route stops short of the goal: it can't be reached from here
+var _start_at: float = 0.0 # sits still until _clock reaches this (START_STAGGER_SECONDS)
 @onready var _movement: Node = get_parent().get_node_or_null("movement_node")
 @onready var _power: Node = get_parent().get_node_or_null("power_node")
 @onready var _barrel: Node3D = get_parent().get_node_or_null("Turret/Barrel")
@@ -119,11 +138,16 @@ func _ready() -> void:
 	process_physics_priority = -10
 	# Spread the bots' thinking over different ticks.
 	_think_left = randf() * THINK_SECONDS
+	# Wait in turn behind the team's bots that spawned before this one.
+	var team = _movement.team
+	var ahead := get_tree().get_nodes_in_group("Craft").filter(func(other):
+		return other != craft and other.has_node("BotBrain") and other.get_node("movement_node").team == team)
+	_start_at = ahead.size() * START_STAGGER_SECONDS
 
 
 func _physics_process(delta: float) -> void:
 	_clock += delta
-	if craft == null or _dead():
+	if craft == null or _dead() or _clock < _start_at:
 		_stop()
 		return
 	_track_stuck(delta)
@@ -131,12 +155,26 @@ func _physics_process(delta: float) -> void:
 		_backup_left -= delta
 		drive = -0.8
 		turn = _backup_turn
+	else:
+		_think_left -= delta
+		if _think_left <= 0.0:
+			_think_left = THINK_SECONDS
+			_think()
+	_brake_at_edge()
+
+
+# Last word on `drive`, every tick whatever set it (route, strafe, going round, backing out): never drive on over a
+# drop. It can still turn on the spot, so it pivots toward where it wants to go and drives on once that way is clear.
+func _brake_at_edge() -> void:
+	if drive == 0.0:
 		return
-	_think_left -= delta
-	if _think_left > 0.0:
+	var way := -craft.global_basis.z * signf(drive)
+	way.y = 0.0
+	if way.length_squared() < 0.0001:
 		return
-	_think_left = THINK_SECONDS
-	_think()
+	var flat_speed := Vector2(craft.linear_velocity.x, craft.linear_velocity.z).length()
+	if _drop_ahead(way.normalized(), EDGE_BRAKE + EDGE_BRAKE_PER_SPEED * flat_speed):
+		drive = 0.0
 
 
 func _think() -> void:
@@ -162,21 +200,78 @@ func _think() -> void:
 	if not _enemy_in_sight or distance > fight_range:
 		_drive_to(_enemy.global_position)
 	elif distance < TOO_CLOSE:
-		# Back away, turning to keep it in front.
+		# Back away (if there is somewhere to back on to), turning to keep it in front.
 		_end_detour()
 		_holding = true
-		drive = -0.6
+		drive = -0.6 if _on_mesh(craft.global_basis.z) else 0.0
 		turn = clampf(_heading_error(to_enemy) * TURN_GAIN, -1.0, 1.0)
 	else:
 		_strafe(to_enemy)
 	_aim_at_enemy(distance)
 
 
-# Heads for `goal`, feeling the way round anything in between.
+# Heads for `goal` along the route, feeling the way round anything in between. At the end of a route that can't
+# reach the goal it stops there, facing the goal.
 func _drive_to(goal: Vector3) -> void:
-	var to_goal := goal - craft.global_position
+	var to_goal := _next_waypoint(goal) - craft.global_position
 	to_goal.y = 0.0
+	if _path_ends_short and _path_index >= _path.size() - 1 and to_goal.length() < WAYPOINT_REACHED:
+		_end_detour()
+		_holding = true
+		drive = 0.0
+		turn = clampf(_heading_error(goal - craft.global_position) * TURN_GAIN, -1.0, 1.0)
+		if _enemy == null:
+			_goal = Vector3.INF # a wander goal it can't get to: pick another
+		return
 	_steer_along(to_goal, to_goal.length())
+
+
+# The navigation map, or an invalid RID while there is no mesh to plan on.
+func _nav_map() -> RID:
+	var nav_map := craft.get_world_3d().navigation_map
+	if NavigationServer3D.map_get_iteration_id(nav_map) == 0 or NavigationServer3D.map_get_regions(nav_map).is_empty():
+		return RID()
+	return nav_map
+
+
+# The next point to head for on the way to `goal`: a waypoint of the route over the navigation mesh, or the goal
+# itself when there is no mesh. With a mesh but no route, where it is now.
+func _next_waypoint(goal: Vector3) -> Vector3:
+	var nav_map := _nav_map()
+	if not nav_map.is_valid():
+		_path = PackedVector3Array()
+		_path_ends_short = false
+		return goal
+	var due := _clock - _path_at > PATH_REFRESH_SECONDS or goal.distance_to(_path_goal) > WAYPOINT_REACHED
+	if _path.is_empty() and _path_at > -INF and _clock - _path_at < NO_ROUTE_RETRY_SECONDS:
+		due = false
+	if due:
+		_path = NavigationServer3D.map_get_path(nav_map, craft.global_position, goal, true)
+		_path_index = 1
+		_path_goal = goal
+		_path_at = _clock
+		# No route at all (start and goal on parts of the mesh that don't join) counts as ending short too
+		_path_ends_short = _path.is_empty() or _path[-1].distance_to(NavigationServer3D.map_get_closest_point(nav_map, goal)) > PATH_END_MISS
+	if _path.is_empty():
+		return craft.global_position # stay put rather than drive straight at it (and off an edge): _drive_to holds
+	while _path_index < _path.size() - 1 and _flat_distance(_path[_path_index]) < WAYPOINT_REACHED:
+		_path_index += 1
+	return _path[mini(_path_index, _path.size() - 1)]
+
+
+func _flat_distance(point: Vector3) -> float:
+	return Vector2(point.x - craft.global_position.x, point.z - craft.global_position.z).length()
+
+
+# True when there is navigation mesh ON_MESH_LOOK along `direction` (always true with no mesh).
+func _on_mesh(direction: Vector3) -> bool:
+	var nav_map := _nav_map()
+	if not nav_map.is_valid():
+		return true
+	direction.y = 0.0
+	var point := craft.global_position + direction.normalized() * ON_MESH_LOOK
+	var closest := NavigationServer3D.map_get_closest_point(nav_map, point)
+	return Vector2(closest.x - point.x, closest.z - point.z).length() < ON_MESH_TOLERANCE and absf(closest.y - point.y) < ON_MESH_LOOK
 
 
 # Circles the enemy: drives at an angle off the line to it, swapping sides now and then.
@@ -185,6 +280,16 @@ func _strafe(to_enemy: Vector3) -> void:
 		_strafe_side = -_strafe_side
 		_strafe_switch_at = _clock + randf_range(STRAFE_SWITCH_SECONDS.x, STRAFE_SWITCH_SECONDS.y)
 	var heading := to_enemy.normalized().rotated(Vector3.UP, _strafe_side * STRAFE_ANGLE)
+	if not _on_mesh(heading):
+		# That way runs off the edge: try the other side, else stand and face it.
+		_strafe_side = -_strafe_side
+		heading = to_enemy.normalized().rotated(Vector3.UP, _strafe_side * STRAFE_ANGLE)
+		if not _on_mesh(heading):
+			_end_detour()
+			_holding = true
+			drive = 0.0
+			turn = clampf(_heading_error(to_enemy) * TURN_GAIN, -1.0, 1.0)
+			return
 	_steer_along(heading * FIGHT_RANGE_MAX, FIGHT_RANGE_MAX)
 
 
@@ -349,7 +454,8 @@ func _feel_ahead(to_goal: Vector3, goal_distance: float) -> Vector2:
 	var centre := _free_distance(forward, length)
 	var left := _free_distance(forward.rotated(Vector3.UP, FEELER_SIDE_ANGLE), length)
 	var right := _free_distance(forward.rotated(Vector3.UP, -FEELER_SIDE_ANGLE), length)
-	var blocked := centre < length * BLOCKED_FRACTION or _drop_ahead(forward)
+	# On a route the mesh already keeps it off drops; the drop check would only send it round the corners.
+	var blocked := centre < length * BLOCKED_FRACTION or (_path.is_empty() and _drop_ahead(forward))
 	var goal_heading := _heading_error(to_goal)
 	if _detour_side != 0.0:
 		var detour_time := _clock - _detour_since
@@ -401,9 +507,9 @@ func _free_distance(direction: Vector3, length: float) -> float:
 
 
 # True when the ground a little way ahead falls away by more than DROP_MAX.
-func _drop_ahead(forward: Vector3) -> bool:
+func _drop_ahead(forward: Vector3, distance := DROP_LOOK_AHEAD) -> bool:
 	var space := craft.get_world_3d().direct_space_state
-	var ahead := craft.global_position + forward * DROP_LOOK_AHEAD + Vector3.UP * 0.5
+	var ahead := craft.global_position + forward * distance + Vector3.UP * 0.5
 	var query := PhysicsRayQueryParameters3D.create(ahead, ahead + Vector3.DOWN * (DROP_MAX + 1.0), _world_mask(), [craft.get_rid()])
 	return space.intersect_ray(query).is_empty()
 
