@@ -86,6 +86,7 @@ func apply() -> void:
 		DisplayServer.window_set_mode(mode)
 		if mode == DisplayServer.WINDOW_MODE_WINDOWED:
 			DisplayServer.window_set_size(Vector2i(1600, 900))
+			@warning_ignore("integer_division") # centring in whole pixels
 			DisplayServer.window_set_position(DisplayServer.screen_get_position() + (DisplayServer.screen_get_size() - Vector2i(1600, 900)) / 2)
 	DisplayServer.window_set_vsync_mode(VSYNC_MODES[clampi(int(values.vsync), 0, VSYNC_MODES.size() - 1)][1])
 	Engine.max_fps = FPS_LIMITS[clampi(int(values.fps_limit), 0, FPS_LIMITS.size() - 1)][1]

@@ -6,7 +6,7 @@ extends Node
 # and the builder read, so a rebind made in the menu is live the moment you play - nothing is copied anywhere.
 #
 # Defaults: the match actions keep their defaults in project.godot's Input Map (snapshotted here before any
-# override is applied); actions that project.godot doesn't have (the builder's, F1, F4) are created below.
+# override is applied); actions that project.godot doesn't have (the builder's, F1, F4, F7) are created below.
 # A binding is one key plus any of Ctrl / Alt / Shift / Meta. A modifier key on its own is a valid key
 # (fine aim is Shift, reverso is Shift).
 
@@ -41,6 +41,9 @@ const REGISTRY := [
 		["cycle_enemies", "Highlight next enemy"],
 		["start_chat", "Chat"],
 		["player_list", "Player list"],
+		["toggle_view", "First / third person view"],
+		["spectate_auto", "Spectating: a random craft every 30 s (on / off)"],
+		["hud_toggle", "HUD: full / reticle only / off"],
 		["show_help", "Show / hide help"],
 		["exit_main", "Leave to the main menu"]]],
 	["Anywhere", CONTEXT_MATCH, [
@@ -62,7 +65,7 @@ const REGISTRY := [
 
 # Defaults for the actions project.godot doesn't define: [physical keycode, modifier flags (see _flags)].
 const CODE_DEFAULTS := {
-	"show_help": [KEY_F1, 0], "player_list": [KEY_F4, 0],
+	"show_help": [KEY_F1, 0], "player_list": [KEY_F4, 0], "toggle_view": [KEY_V, 0], "spectate_auto": [KEY_N, 0], "hud_toggle": [KEY_F7, 0],
 	"build_toggle": [KEY_B, 0], "build_save": [KEY_F5, 0], "build_help": [KEY_F1, 0],
 	"build_tool_next": [KEY_TAB, 0], "build_tool_prev": [KEY_TAB, 1],
 	"build_use": [KEY_SPACE, 0], "build_remove": [KEY_F, 0], "build_undo": [KEY_Z, 2],

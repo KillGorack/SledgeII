@@ -214,10 +214,12 @@ func _ready() -> void:
 	gun_control.name = "GunController"
 	add_child(gun_control)
 	local_camera.current = true
-	local_camera.cull_mask = ((1 << 20) - 1) & ~(1 << (SELF_RENDER_LAYER - 1))
+	local_camera.cull_mask = _cull_mask(false)
 	spawner.spawn_function = _spawn_craft
 	await _load_map()
 	_map_ready = true
+	if NetworkManager.spectating:
+		_start_spectating()
 	# Which teams this map has bases for, before any craft spawns (the backfill below): nobody plays a colour it lacks.
 	if multiplayer.is_server() and not NetworkManager.creative_session:
 		var on_map: Array[String] = []
@@ -261,6 +263,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _leave_left >= 0.0:
 		_tick_leave(delta)
+	if _spectate_label:
+		_follow_watched(delta)
 	# See NetworkManager.is_live_server() for why not plain is_server().
 	if not NetworkManager.is_live_server():
 		return
@@ -326,6 +330,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		_toggle_leave_countdown()
 	elif event.is_action_pressed("capture_recon"):
 		_try_start_capture()
+	elif event.is_action_pressed("toggle_view"):
+		_toggle_view()
+	elif _third_person and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		_zoom_view(-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+	elif _spectate_label and event.is_action_pressed("spectate_auto"):
+		_auto_left = SPECTATE_AUTO_SECONDS if _auto_left < 0.0 else -1.0
+		_watch_next(0) # same craft, new label
+	elif _spectate_label and event.is_action_pressed("ui_left"):
+		_watch_next(-1)
+	elif _spectate_label and event.is_action_pressed("ui_right"):
+		_watch_next(1)
 
 
 # Client -> server -> broadcast, same shape as _request_capture/_assign_team.
@@ -1533,7 +1548,183 @@ func _attach_local_camera(craft: Node) -> void:
 	if local_camera.get_parent():
 		local_camera.get_parent().remove_child(local_camera)
 	barrel.add_child(local_camera)
+	_apply_own_view()
+
+
+# --- Views --------------------------------------------------------------------------------------------------------
+# toggle_view (V) switches first / third person. Your own craft: the camera rides the barrel either way, in third
+# person further back and up, looking at a point down the barrel so the middle of the screen is still where it fires;
+# your hull (on SELF_RENDER_LAYER, see movement.gd::_hide_own_body) is shown only then.
+#
+# Spectating: the host can host with no craft (NetworkManager.spectating) and watch. Third person (the start) follows
+# one craft from behind and above; first person rides its barrel, with its hull moved onto SELF_RENDER_LAYER so it
+# isn't in the way. Left / Right switch craft, Esc leaves straight away (there is no craft to land).
+
+const THIRD_PERSON_OFFSET := Vector3(0.0, 2.0, 6.5) # behind and above the barrel, in the barrel's own space
+const THIRD_PERSON_AIM := 40.0 # looks at the point this far down the barrel
+const SPECTATE_BACK := 7.0 # m behind the watched craft
+const SPECTATE_UP := 3.0 # m above it
+const SPECTATE_FOLLOW := 4.0 # how quickly the camera catches up (per second)
+const SPECTATE_SNAP := 30.0 # further than this away (a respawn, a switch): jump there instead
+const SPECTATE_AUTO_SECONDS := 30.0 # spectate_auto: moves to a random other craft this often ...
+const SPECTATE_AWAY_FROM_BASE := 20.0 # ... one at least this far (m) from its own base pads, if there is one
+const ZOOM_STEP := 1.15 # third person: each wheel notch moves the camera this much nearer / further
+const ZOOM_RANGE := Vector2(0.35, 2.5) # times the usual distance
+
+var _third_person := false
+var _zoom := 1.0 # third person distance, times the usual (mouse wheel)
+var _auto_left := -1.0 # spectating: seconds to the next automatic switch; < 0 = off
+var _watched: Node3D = null
+var _spectate_label: Label = null # also the "spectating" flag here: null = playing
+var _hidden_layers := {} # MeshInstance3D -> its layers, for the craft watched in first person
+
+
+# Everything but the 20 render layers' SELF_RENDER_LAYER, unless your own hull should show.
+func _cull_mask(show_self: bool) -> int:
+	var self_bit := 1 << (SELF_RENDER_LAYER - 1)
+	return ((1 << 20) - 1) & ~(0 if show_self else self_bit)
+
+
+func _toggle_view() -> void:
+	_third_person = not _third_person
+	if _spectate_label:
+		_spectate_view()
+	elif is_instance_valid(_my_craft):
+		_apply_own_view()
+
+
+# The wheel in third person: -1 nearer, +1 further.
+func _zoom_view(step: int) -> void:
+	_zoom = clampf(_zoom * pow(ZOOM_STEP, step), ZOOM_RANGE.x, ZOOM_RANGE.y)
+	if not _spectate_label and is_instance_valid(_my_craft):
+		_apply_own_view()
+
+
+func _apply_own_view() -> void:
+	local_camera.cull_mask = _cull_mask(_third_person)
+	local_camera.transform = Transform3D(Basis(), THIRD_PERSON_OFFSET * _zoom).looking_at(Vector3(0.0, 0.0, -THIRD_PERSON_AIM), Vector3.UP) if _third_person else Transform3D.IDENTITY
+
+
+func _start_spectating() -> void:
+	loading_screen.hide()
+	_third_person = true
+	var layer := CanvasLayer.new()
+	layer.layer = 90
+	add_child(layer)
+	_spectate_label = Label.new()
+	_spectate_label.add_theme_font_size_override("font_size", 22)
+	_spectate_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	_spectate_label.add_theme_constant_override("outline_size", 8)
+	_spectate_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_spectate_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_spectate_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_spectate_label.position.y -= 40
+	layer.add_child(_spectate_label)
+	_spectate_label.text = "Waiting for crafts..."
+
+
+# The crafts there are to watch, in a fixed order (by node name).
+func _watchable() -> Array:
+	var crafts := craft_container.get_children().filter(func(c): return c is Node3D and not c.is_queued_for_deletion())
+	crafts.sort_custom(func(a, b): return str(a.name) < str(b.name))
+	return crafts
+
+
+# Steps through the crafts in order, wrapping round (Left / Right).
+func _watch_next(step: int) -> void:
+	var crafts := _watchable()
+	var at := crafts.find(_watched)
+	_watch(null if crafts.is_empty() else crafts[0 if at < 0 else posmod(at + step, crafts.size())])
+
+
+# The automatic switch: a random other craft at least SPECTATE_AWAY_FROM_BASE from its own team's pads (out in the
+# action, not waiting to spawn or stuck at home); if none is, any other craft.
+func _watch_random() -> void:
+	var others := _watchable().filter(func(c): return c != _watched)
+	if others.is_empty():
+		_watch(_watched)
+		return
+	var away := others.filter(func(c): return _distance_from_base(c) >= SPECTATE_AWAY_FROM_BASE)
+	_watch((away if not away.is_empty() else others).pick_random())
+
+
+func _distance_from_base(craft: Node3D) -> float:
+	var movement := craft.get_node_or_null("movement_node")
+	var nearest := INF
+	for pad in _spawn_points_by_team.get(movement.team if movement else "", []):
+		if pad is Node3D:
+			nearest = minf(nearest, craft.global_position.distance_to(_pad_center(pad)))
+	return nearest
+
+
+func _watch(craft: Node3D) -> void:
+	_watched = craft
+	if _auto_left >= 0.0:
+		_auto_left = SPECTATE_AUTO_SECONDS # a full turn for whoever is next, picked by hand or not
+	_spectate_view()
+	if _watched == null:
+		_spectate_label.text = "Waiting for crafts..."
+		return
+	var owner_id: int = _watched.get_meta(&"owner_id", 0)
+	var shown: String = NetworkManager.lobby_names.get(owner_id, "")
+	if shown.is_empty():
+		shown = _peer_names.get(owner_id, "Craft")
+	_spectate_label.text = "Watching %s   -   Left / Right to switch   -   %s auto switch: %s   -   %s for first / third person   -   Esc to leave" % [
+		shown, Keybinds.key_text("spectate_auto"), "ON" if _auto_left >= 0.0 else "off", Keybinds.key_text("toggle_view")]
+
+
+# Puts the camera where the spectator view wants it for _watched: on its barrel (first person) or free (third).
+func _spectate_view() -> void:
+	for mesh in _hidden_layers:
+		if is_instance_valid(mesh):
+			mesh.layers = _hidden_layers[mesh]
+	_hidden_layers.clear()
+	var barrel: Node3D = _watched.get_node_or_null("Turret/Barrel") if _watched else null
+	if _third_person or barrel == null:
+		var at := local_camera.global_transform
+		_mount_camera(self)
+		local_camera.global_transform = at
+		return
+	for mesh in _watched.find_children("*", "MeshInstance3D", true, false):
+		_hidden_layers[mesh] = mesh.layers
+		mesh.layers = 1 << (SELF_RENDER_LAYER - 1)
+	_mount_camera(barrel)
 	local_camera.transform = Transform3D.IDENTITY
+
+
+func _mount_camera(parent: Node) -> void:
+	if local_camera.get_parent() == parent:
+		return
+	if local_camera.get_parent():
+		local_camera.get_parent().remove_child(local_camera)
+	parent.add_child(local_camera)
+
+
+func _follow_watched(delta: float) -> void:
+	if not is_instance_valid(_watched) or _watched.is_queued_for_deletion():
+		_mount_camera(self) # off a barrel that is about to go
+		_watched = null
+		_watch_next(1)
+		if _watched == null:
+			return
+	if _auto_left >= 0.0:
+		_auto_left -= delta
+		if _auto_left <= 0.0:
+			_auto_left = SPECTATE_AUTO_SECONDS # before the switch: just under 0 here would read as "off" to it
+			_watch_random()
+			if _watched == null:
+				return
+	if not _third_person:
+		return
+	var forward := -_watched.global_basis.z
+	forward.y = 0.0
+	forward = forward.normalized() if forward.length_squared() > 0.0001 else Vector3.FORWARD
+	var target := _watched.global_position + (Vector3.UP * SPECTATE_UP - forward * SPECTATE_BACK) * _zoom
+	if local_camera.global_position.distance_to(target) > SPECTATE_SNAP:
+		local_camera.global_position = target
+	else:
+		local_camera.global_position = local_camera.global_position.lerp(target, minf(1.0, SPECTATE_FOLLOW * delta))
+	local_camera.look_at(_watched.global_position + Vector3.UP, Vector3.UP)
 
 
 # --- Bots ---------------------------------------------------------------------------------------------------------
@@ -1575,14 +1766,18 @@ func _bake_bot_navigation() -> void:
 	var nav := NavigationMesh.new()
 	nav.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	nav.geometry_collision_mask = 1 << (Utilities.GROUP_LAYER_SCOPE["world"]["layer"] - 1)
-	nav.cell_size = 0.2
+	nav.cell_size = 0.15
 	nav.cell_height = 0.1
-	nav.agent_radius = 0.6 # half the craft's width, plus a little
+	# Keeps routes this far from an edge: a little under half the craft's width, so 1 m wide ramps and planks stay in.
+	nav.agent_radius = 0.3
 	nav.agent_height = 1.0
 	nav.agent_max_climb = 0.3
-	nav.agent_max_slope = 45.0
+	nav.agent_max_slope = 60.0
 	var source := NavigationMeshSourceGeometryData3D.new()
 	NavigationServer3D.parse_source_geometry_data(nav, source, _map_root)
+	var nav_map := get_viewport().find_world_3d().navigation_map
+	NavigationServer3D.map_set_cell_size(nav_map, nav.cell_size)
+	NavigationServer3D.map_set_cell_height(nav_map, nav.cell_height)
 	var region := NavigationRegion3D.new()
 	region.name = "BotNavigation"
 	_map_root.add_child(region)

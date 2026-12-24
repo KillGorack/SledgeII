@@ -45,6 +45,14 @@ var _last_special_index: int = -1
 var _demise_screen: TextureRect
 var _demise_tween: Tween
 
+# F7 (hud_toggle) cycles: full HUD -> reticle only -> nothing -> full. Hidden by alpha, not visible, so the
+# parts that show / hide themselves (specials readout, boost bar, juice bezel) keep doing so underneath.
+# The F1 / F4 panels and the death card are never hidden by it; the chat goes with the rest (made for captures),
+# and opening it brings the full HUD back.
+enum HudMode { FULL, RETICLE_ONLY, NONE }
+var _hud_mode := HudMode.FULL
+var _never_hidden: Array[Node] = []
+
 
 func _ready() -> void:
 	# This Control is never explicitly excluded from the recursive
@@ -55,17 +63,22 @@ func _ready() -> void:
 	if not is_multiplayer_authority():
 		visible = false
 		set_process(false)
+		set_process_unhandled_input(false)
 		return
 	_match_node = get_tree().get_first_node_in_group("match")
 	arena_label.text = NetworkManager.current_map_title
-	add_child(PLAYER_LIST.new())
+	var player_list = PLAYER_LIST.new()
+	add_child(player_list)
+	_never_hidden.append(player_list)
 	add_child(TARGET_SELECTOR.new())
 	var boost_bar = BOOST_BAR.new()
 	boost_bar.weapon_node = weapon_node
 	add_child(boost_bar)
 	# Only in a match: the builder's test mode has its own F1 card.
 	if _match_node:
-		add_child(KEY_HELP.new())
+		var key_help = KEY_HELP.new()
+		add_child(key_help)
+		_never_hidden.append(key_help)
 		_add_help_hint()
 	# Juice is only spent on recon captures, so with capture off the bar (and
 	# the Bezel frame that holds nothing else) has nothing to say. The ruleset
@@ -75,6 +88,10 @@ func _ready() -> void:
 	NetworkManager.team_juice_changed.connect(_on_team_juice_changed)
 	_update_team_juice_bar()
 	_build_demise_screen()
+	_never_hidden.append(_demise_screen)
+	var chat := get_node_or_null("Chat")
+	if chat:
+		chat.opened.connect(_on_chat_opened)
 	for icon in [primary_icon, special_icon]:
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -85,11 +102,32 @@ func _ready() -> void:
 		mine_counter.visible = false
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("hud_toggle"):
+		_hud_mode = (_hud_mode + 1) % HudMode.size() as HudMode
+		_apply_hud_mode()
+		get_viewport().set_input_as_handled()
+
+
+func _on_chat_opened() -> void:
+	if _hud_mode != HudMode.FULL:
+		_hud_mode = HudMode.FULL
+		_apply_hud_mode()
+
+
+func _apply_hud_mode() -> void:
+	for child in get_children():
+		if child in _never_hidden or not child is CanvasItem:
+			continue
+		var shown := _hud_mode == HudMode.FULL or (_hud_mode == HudMode.RETICLE_ONLY and child.name == "Reticle")
+		child.modulate.a = 1.0 if shown else 0.0
+
+
 # A faint reminder in the top-right corner that F1 opens the key reference.
 func _add_help_hint() -> void:
 	var hint := Label.new()
 	hint.text = "F1  Controls"
-	hint.modulate = Color(1.0, 1.0, 1.0, 0.55)
+	hint.self_modulate = Color(1.0, 1.0, 1.0, 0.55)
 	hint.add_theme_font_size_override("font_size", 12)
 	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint.set_anchors_preset(Control.PRESET_TOP_RIGHT)

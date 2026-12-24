@@ -187,6 +187,7 @@ func _ready() -> void:
 	_build_mine_checklist()
 	for team in NetworkManager.TEAM_NAMES:
 		host_team_picker.add_item(team.trim_prefix("team_").capitalize())
+	host_team_picker.add_item("Spectate") # last, after the teams: host with no craft and watch
 	_setup_vehicle_pickers()
 	_build_craft_checklist()
 	_setup_setup_tabs()
@@ -880,7 +881,7 @@ func _on_host_pressed():
 		_get_checked_weapon_paths(),
 		day_night_check.button_pressed,
 		"",
-		NetworkManager.TEAM_NAMES[host_team_picker.selected],
+		NetworkManager.TEAM_NAMES[host_team_picker.selected] if host_team_picker.selected < NetworkManager.TEAM_NAMES.size() else "",
 		NetworkManager.DEFAULT_PORT,
 		20,
 		public_game_check.button_pressed,

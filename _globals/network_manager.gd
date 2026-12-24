@@ -64,6 +64,8 @@ var _upnp: UPNP
 var _upnp_port: int = -1
 var is_host: bool = false
 var peer_teams: Dictionary = {}
+# The host is only watching: no team, no craft (host_game with no team; see match.gd's spectating section).
+var spectating := false
 # peer_id -> CraftDef id, written alongside peer_teams (same request/assign path).
 var peer_crafts: Dictionary = {}
 # peer_id -> display name, written alongside peer_teams (same assign path), so the team-select screen can list who is
@@ -423,11 +425,12 @@ func host_game(game_name: String, map_file_id: int, weapon_paths: Array[String] 
 	is_host = true
 	current_map_file_id = map_file_id
 	current_map_title = game_name
-	peer_teams = {1: host_team}
+	spectating = host_team.is_empty()
+	peer_teams = {} if spectating else {1: host_team}
 	lobby_names = {1: clean_name(UserData.username, 1)}
 	allowed_craft_ids = craft_ids
 	local_craft_id = allowed_craft_for(local_craft_id)
-	peer_crafts = {1: local_craft_id}
+	peer_crafts = {} if spectating else {1: local_craft_id}
 	allowed_weapon_paths = weapon_paths
 	day_night_enabled = day_night
 	base_gun_respawn_seconds = base_gun_respawn
@@ -460,7 +463,8 @@ func host_game(game_name: String, map_file_id: int, weapon_paths: Array[String] 
 	_register_host(game_name, map_file_id, port, max_players, host_address, _build_manifest(weapon_paths, day_night))
 	_start_heartbeat()
 	host_started.emit(host_address)
-	player_registered.emit(1, host_team)
+	if not spectating:
+		player_registered.emit(1, host_team)
 	return OK
 
 
@@ -553,6 +557,7 @@ func stop_hosting() -> void:
 		multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer = null
 	is_host = false
+	spectating = false
 	_verified.clear()
 	peer_teams.clear()
 	map_teams.clear()
@@ -752,7 +757,7 @@ func allowed_craft_for(id: StringName) -> StringName:
 
 
 # A player-supplied name as it is shown to everyone: one short line, never empty. Client-supplied, so the host cleans it.
-static func clean_name(username: String, peer_id: int) -> String:
+func clean_name(username: String, peer_id: int) -> String:
 	var display_name := username.replace("\n", " ").replace("\r", " ").strip_edges().left(MAX_NAME_LENGTH)
 	return display_name if not display_name.is_empty() else "Player %d" % peer_id
 

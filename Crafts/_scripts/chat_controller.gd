@@ -19,6 +19,9 @@ extends Control
 
 var is_open: bool = false
 
+# The HUD listens, to come fully back if F7 had hidden it.
+signal opened
+
 
 func _ready() -> void:
 	# Same trick as hud_controller.gd/radar_controller.gd - only the locally-
@@ -54,6 +57,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _open() -> void:
 	is_open = true
+	opened.emit()
 	line_edit.visible = true
 	line_edit.grab_focus()
 	# The same press can still be on its way to the box, so focus it again once this frame is done.

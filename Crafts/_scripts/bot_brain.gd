@@ -15,8 +15,8 @@ extends Node
 # (steering at the goal and away from a wall at the same time just parks it facing the wall). Still going nowhere
 # after that: it backs out, turns, and tries the other side.
 #
-# Goals: the nearest enemy craft it can see (or, failing that, the nearest in range, to go and find), otherwise a
-# recon station or an enemy base. In a fight it closes to a comfortable range for its weapon, then circles the
+# Goals: the nearest enemy craft it can see, otherwise (roaming) where an enemy is, a recon station or an enemy base.
+# One it can see but can neither get nearer to nor reach with a weapon is left alone for a while. In a fight it closes to a comfortable range for its weapon, then circles the
 # enemy, weaving from side to side rather than sitting still, and reverses away if one gets right up close. It fires
 # through weapon_node.gd the same way a player does (cooldown, power and ammo all apply), only when it has had the
 # target in sight for a moment, and with a deliberate aiming error so it can be beaten - see Skill below.
@@ -87,6 +87,7 @@ const WAYPOINT_REACHED := 1.5 # moves on to the next waypoint this close
 const PATH_END_MISS := 2.0 # a route ending further than this from the goal doesn't reach it
 const ON_MESH_LOOK := 3.0 # before strafing or backing off, checks there is mesh this far that way
 const ON_MESH_TOLERANCE := 1.0 # within this (sideways) of the mesh counts as on it
+const IGNORE_SECONDS := 10.0 # leaves an enemy it can't get at alone this long
 
 var craft: RigidBody3D
 var _health: Node
@@ -117,6 +118,7 @@ var _path_index: int = 0
 var _path_goal := Vector3.INF
 var _path_at: float = -INF
 var _path_ends_short: bool = false # the route stops short of the goal: it can't be reached from here
+var _ignored := {} # enemy instance id -> _clock until which it is left alone
 var _start_at: float = 0.0 # sits still until _clock reaches this (START_STAGGER_SECONDS)
 @onready var _movement: Node = get_parent().get_node_or_null("movement_node")
 @onready var _power: Node = get_parent().get_node_or_null("power_node")
@@ -199,6 +201,12 @@ func _think() -> void:
 		fight_range = clampf(_weapon.effective(_weapon.weapon_settings[weapon_index]).projectile_range * 0.5, FIGHT_RANGE_MIN, FIGHT_RANGE_MAX)
 	if not _enemy_in_sight or distance > fight_range:
 		_drive_to(_enemy.global_position)
+		if _holding and weapon_index < 0:
+			# As near as it can get, and still out of reach: leave it and go roaming.
+			_ignored[_enemy.get_instance_id()] = _clock + IGNORE_SECONDS
+			_enemy = null
+			_aim_ahead()
+			return
 	elif distance < TOO_CLOSE:
 		# Back away (if there is somewhere to back on to), turning to keep it in front.
 		_end_detour()
@@ -235,7 +243,7 @@ func _nav_map() -> RID:
 
 
 # The next point to head for on the way to `goal`: a waypoint of the route over the navigation mesh, or the goal
-# itself when there is no mesh. With a mesh but no route, where it is now.
+# itself when there is no mesh or no route.
 func _next_waypoint(goal: Vector3) -> Vector3:
 	var nav_map := _nav_map()
 	if not nav_map.is_valid():
@@ -250,10 +258,12 @@ func _next_waypoint(goal: Vector3) -> Vector3:
 		_path_index = 1
 		_path_goal = goal
 		_path_at = _clock
-		# No route at all (start and goal on parts of the mesh that don't join) counts as ending short too
-		_path_ends_short = _path.is_empty() or _path[-1].distance_to(NavigationServer3D.map_get_closest_point(nav_map, goal)) > PATH_END_MISS
+		_path_ends_short = not _path.is_empty() and _path[-1].distance_to(NavigationServer3D.map_get_closest_point(nav_map, goal)) > PATH_END_MISS
 	if _path.is_empty():
-		return craft.global_position # stay put rather than drive straight at it (and off an edge): _drive_to holds
+		# No route at all (start and goal on parts of the mesh that don't join, e.g. a base whose way out the bake
+		# missed): feel the way straight at it, as with no mesh. The drop check is on then, and _brake_at_edge
+		# keeps it off big drops.
+		return goal
 	while _path_index < _path.size() - 1 and _flat_distance(_path[_path_index]) < WAYPOINT_REACHED:
 		_path_index += 1
 	return _path[mini(_path_index, _path.size() - 1)]
@@ -329,12 +339,10 @@ func _heading_error(direction: Vector3) -> float:
 
 # --- Goals ------------------------------------------------------------------------------------------------------
 
-# The nearest enemy craft it can see; if it can see none, the nearest one in range (to go and find). Sets _enemy,
-# _enemy_in_sight, and keeps the sighting time and velocity estimate for the one it is after.
+# The nearest enemy craft in range it can see and isn't ignoring. Sets _enemy, _enemy_in_sight, and keeps the
+# sighting time and velocity estimate for the one it is after.
 func _pick_enemy() -> void:
 	var my_team: String = _weapon.team if _weapon else ""
-	var nearest: Node3D = null
-	var nearest_distance := ENGAGE_RANGE
 	var seen: Node3D = null
 	var seen_distance := ENGAGE_RANGE
 	for other in get_tree().get_nodes_in_group("Craft"):
@@ -347,15 +355,12 @@ func _pick_enemy() -> void:
 		if other_health and other_health._is_destroyed:
 			continue
 		var distance := craft.global_position.distance_to(other.global_position)
-		if distance >= ENGAGE_RANGE:
+		if distance >= ENGAGE_RANGE or _ignored.get(other.get_instance_id(), -INF) > _clock:
 			continue
-		if distance < nearest_distance:
-			nearest_distance = distance
-			nearest = other
 		if distance < seen_distance and _can_see(other):
 			seen_distance = distance
 			seen = other
-	var target: Node3D = seen if seen else nearest
+	var target := seen
 	if target != _enemy:
 		_enemy_last_pos = Vector3.INF
 		_enemy_velocity = Vector3.ZERO
