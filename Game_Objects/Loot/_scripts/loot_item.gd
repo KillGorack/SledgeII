@@ -19,7 +19,7 @@ const SPIN_FPS := 17.0
 # What the match must have for an item to be worth dropping (see is_available).
 #   POWER   a weapon in the loadout uses power
 #   RECONS  recons can be captured (the host's Recon Capture rule)
-#   DAMAGE  a weapon in the loadout does damage
+#   DAMAGE  a weapon in the loadout does damage (bullets don't count: no powerup affects them)
 #   MISSILE a missile weapon is in the loadout
 #   SHIELDS the host's Shields rule is on (crafts have shields at all)
 enum Requires { ALWAYS, POWER, RECONS, DAMAGE, MISSILE, SHIELDS }
@@ -117,7 +117,7 @@ static func match_facts(weapons: Array, recon_capture: bool, shields: bool = tru
 		if w == null:
 			continue
 		facts["power"] = facts["power"] or w.power_consumption > 0.0
-		facts["damage"] = facts["damage"] or w.hit_points > 0.0
+		facts["damage"] = facts["damage"] or (w.hit_points > 0.0 and w.weapon_kind != WeaponSettings.WeaponKind.BULLET)
 		facts["missile"] = facts["missile"] or w.weapon_kind == WeaponSettings.WeaponKind.MISSILE
 	return facts
 

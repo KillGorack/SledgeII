@@ -39,6 +39,7 @@ const BUILT_IN := {
 			"res://Weapons/settings/MKIII_CEB.tres",
 			"res://Weapons/settings/MKIV_CEB.tres",
 			"res://Weapons/settings/basic_cannon.tres",
+			"res://Weapons/settings/chain_gun.tres",
 			"res://Weapons/settings/Detno.tres",
 			"res://Weapons/settings/Repulsor.tres",
 			"res://Weapons/settings/plasma.tres",
@@ -46,6 +47,7 @@ const BUILT_IN := {
 		],
 		"weapons_checked": [
 			"res://Weapons/settings/MKIII_CEB.tres",
+			"res://Weapons/settings/chain_gun.tres",
 			"res://Weapons/settings/Detno.tres",
 			"res://Weapons/settings/Cleric.tres",
 		],
@@ -106,6 +108,7 @@ const BUILT_IN := {
 			"res://Weapons/settings/MKIII_CEB.tres",
 			"res://Weapons/settings/MKIV_CEB.tres",
 			"res://Weapons/settings/basic_cannon.tres",
+			"res://Weapons/settings/chain_gun.tres",
 			"res://Weapons/settings/Detno.tres",
 			"res://Weapons/settings/Repulsor.tres",
 			"res://Weapons/settings/plasma.tres",

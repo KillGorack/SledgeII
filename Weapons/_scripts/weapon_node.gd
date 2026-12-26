@@ -201,6 +201,8 @@ func _fire_current(reverse_force: bool) -> void:
 		_client_next_fire_time = now + settings.cool_down
 		_shot_seq += 1
 		var muzzle := _muzzle_transform(settings)
+		if settings.spread_degrees > 0.0:
+			muzzle.basis = _spread(muzzle.basis, settings.spread_degrees)
 		# Client-side prediction: the shot leaves OUR barrel right now, from
 		# where we actually see it, instead of a round trip later from where
 		# the server thought we were. The host skips this - its own shots are
@@ -229,6 +231,12 @@ func _muzzle_transform(settings: WeaponSettings) -> Transform3D:
 	var forward := -muzzle.basis.z
 	muzzle.origin += forward * settings.launch_offset
 	return muzzle
+
+
+# Tilts the aim by a random angle up to `degrees` (sqrt: even over the cone, not bunched in the middle).
+func _spread(aim: Basis, degrees: float) -> Basis:
+	var axis := Vector3.RIGHT.rotated(Vector3.BACK, randf() * TAU)
+	return aim * Basis(axis, deg_to_rad(degrees) * sqrt(randf()))
 
 
 # Client-feel only, same caveat as _client_next_fire_time itself: this is

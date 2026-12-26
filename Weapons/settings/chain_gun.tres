@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="WeaponSettings" format=3 uid="uid://shdcymjutrua"]
+
+[ext_resource type="PackedScene" uid="uid://c8wgfwmq20j15" path="res://Weapons/Scenes/hitmarks/scorch.tscn" id="1_hole"]
+[ext_resource type="PackedScene" uid="uid://cq2gyr3dpkr1g" path="res://Weapons/Scenes/explosions/sparks_small.tscn" id="2_qj43q"]
+[ext_resource type="AudioStream" uid="uid://pomb7lsr7j6w" path="res://Weapons/Sounds/shot_II.wav" id="3_launch"]
+[ext_resource type="AudioStream" uid="uid://b1htbdu1f63nh" path="res://Weapons/Sounds/hit.wav" id="3_qj43q"]
+[ext_resource type="PackedScene" uid="uid://bdq73k1fi13d2" path="res://Weapons/Scenes/projectiles/bullet.tscn" id="4_bullet"]
+[ext_resource type="Script" uid="uid://defwrtblkx02f" path="res://Weapons/_scripts/weapon_settings.gd" id="5_script"]
+[ext_resource type="Texture2D" uid="uid://dcjjebx4kprxx" path="res://Weapons/icons/cannon.png" id="6_icon"]
+
+[resource]
+script = ExtResource("5_script")
+weapon_name = "Chain Gun"
+weapon_icon = ExtResource("6_icon")
+reload_on = 1
+hit_points = 4.0
+cool_down = 0.1
+projectile_prefab = ExtResource("4_bullet")
+weapon_kind = 4
+projectile_color = Color(1, 0.14117648, 0, 1)
+explosion_prefab = ExtResource("2_qj43q")
+bullet_hole_prefab = ExtResource("1_hole")
+launch_sound = ExtResource("3_launch")
+launch_volume = 3.0
+hit_sound = ExtResource("3_qj43q")
+projectile_count_capacity = 1000
+projectile_count_actual = 1000
+projectile_count = 2
+projectile_spacing = 0.125
+spread_degrees = 0.25
+projectile_recoil = 0.1
+projectile_range = 150.0
+projectile_speed = 70.0
+launch_offset = 0.0

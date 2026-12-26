@@ -57,8 +57,13 @@ const GROUP_LAYER_SCOPE = {
 	}
 }
 
-const MAX_AUDIO_PLAYERS = 32
+const MAX_AUDIO_PLAYERS = 128
+# Most copies of one sound at once. Past this the oldest copy restarts, so a few chain guns can't fill the pool.
+const MAX_SAME_SOUND := 16
 var audio_pool: Array = []
+# Kept up to date as sounds start and finish, so starting one never searches the whole pool.
+var _idle_players: Array[AudioStreamPlayer3D] = []
+var _playing: Dictionary = {} # AudioStream -> its playing players, oldest first
 
 # Godot's own AudioStreamPlayer3D defaults (unit_size=10, max_distance=0 i.e.
 # unlimited) are sized for room-scale games, not a craft combat arena where
@@ -80,6 +85,7 @@ func _ready() -> void:
 		player.finished.connect(_on_audio_finished.bind(player))
 		add_child(player)
 		audio_pool.append(player)
+		_idle_players.append(player)
 
 func _process(_delta: float) -> void:
 	pass
@@ -107,6 +113,19 @@ func apply_projectile_color_recursive(node: Node, color: Color) -> void:
 		node.apply_projectile_color(color)
 	for child in node.get_children():
 		apply_projectile_color_recursive(child, color)
+
+
+# `material` in `color`: one shared copy per colour, so everything tinted alike is drawn in one batch.
+var _tinted: Dictionary = {} # [material, color] -> tinted copy
+
+func tinted(material: StandardMaterial3D, color: Color) -> StandardMaterial3D:
+	var key := [material, color]
+	if not _tinted.has(key):
+		var copy := material.duplicate() as StandardMaterial3D
+		copy.albedo_color = color
+		copy.emission = color # only shows on materials with emission turned on
+		_tinted[key] = copy
+	return _tinted[key]
 
 
 func set_allegiance(body: Node3D, group_name: String):
@@ -219,7 +238,7 @@ func play_sound(audio_input: Variant, position: Vector3 = Vector3.ZERO, vol: flo
 		stream = audio_input
 	else:
 		return
-	var player = get_free_player()
+	var player = get_free_player(stream)
 	if player:
 		player.stream = stream
 		player.global_transform.origin = position
@@ -227,13 +246,22 @@ func play_sound(audio_input: Variant, position: Vector3 = Vector3.ZERO, vol: flo
 		player.play()
 
 
-func get_free_player() -> AudioStreamPlayer3D:
-	for player in audio_pool:
-		if not player.is_playing():
-			return player
-	return null
+# An idle player - or, when `stream` already plays MAX_SAME_SOUND times, the copy that started first.
+func get_free_player(stream: AudioStream) -> AudioStreamPlayer3D:
+	var copies: Array = _playing.get_or_add(stream, [])
+	var player: AudioStreamPlayer3D = null
+	if copies.size() >= MAX_SAME_SOUND:
+		player = copies.pop_front()
+	elif not _idle_players.is_empty():
+		player = _idle_players.pop_back()
+	if player:
+		copies.append(player)
+	return player
 
 
 func _on_audio_finished(player: AudioStreamPlayer3D):
 	if player:
+		if _playing.has(player.stream):
+			_playing[player.stream].erase(player)
+		_idle_players.append(player)
 		player.stream = null

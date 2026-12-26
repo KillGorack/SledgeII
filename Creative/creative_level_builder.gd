@@ -61,7 +61,75 @@ static func build(data: Dictionary, editing: bool = false) -> Node3D:
 			root.add_child(node)
 	if not editing:
 		root.add_child(make_boundary(data, root))
+		_merge_faces(root)
 	return root
+
+
+# --- merged drawing --------------------------------------------------------
+
+# Side of the squares the merged meshes are split into, so parts of the level out of view are still skipped.
+const MERGE_CELL := 48.0
+
+
+# Playing only: thousands of separate faces become a few big meshes, one per material and square of the map. Each
+# separate face costs a draw, and several more for shadows. The bodies and their colliders stay as they are; the
+# editor keeps separate faces, since it paints and removes them one at a time.
+static func _merge_faces(root: Node3D) -> void:
+	var batches: Dictionary = {} # [cell, material id, has tangents] -> mesh arrays
+	for body in root.get_children():
+		if not (body is StaticBody3D and body.has_meta("entry") and body.has_node("Face")):
+			continue
+		var entry: Dictionary = body.get_meta("entry")
+		var material := CreativeCatalog.get_material(StringName(entry.m)) as BaseMaterial3D
+		# See-through faces are sorted by distance one by one, so they stay separate.
+		if material == null or material.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			continue
+		# A surface tiles once per metre (see _material_for); a piece has that in its UVs already.
+		var tiling := Vector2(entry.s[0], entry.s[1]) if entry.has("s") else Vector2.ONE
+		var cell := Vector2i((Vector2(body.position.x, body.position.z) / MERGE_CELL).floor())
+		var key := [cell, StringName(entry.m), entry.has("s")]
+		if not batches.has(key):
+			batches[key] = {"v": PackedVector3Array(), "n": PackedVector3Array(), "t": PackedFloat32Array(), "uv": PackedVector2Array(), "i": PackedInt32Array()}
+		for face_name in ["Face", "Back"]:
+			var face: MeshInstance3D = body.get_node(face_name)
+			_append_face(batches[key], face.mesh, body.transform * face.transform, tiling)
+			body.remove_child(face)
+			face.free()
+	for key in batches:
+		var batch: Dictionary = batches[key]
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = batch.v
+		arrays[Mesh.ARRAY_NORMAL] = batch.n
+		arrays[Mesh.ARRAY_TEX_UV] = batch.uv
+		arrays[Mesh.ARRAY_INDEX] = batch.i
+		if key[2]:
+			arrays[Mesh.ARRAY_TANGENT] = batch.t
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var merged := MeshInstance3D.new()
+		merged.mesh = mesh
+		merged.material_override = _material_for(key[1], [1.0, 1.0] if key[2] else [])
+		root.add_child(merged)
+
+
+# Adds one face to a batch, moved to where it stands in the level. Bodies are only moved and turned, never scaled.
+static func _append_face(batch: Dictionary, mesh: Mesh, xform: Transform3D, tiling: Vector2) -> void:
+	var arrays := mesh.surface_get_arrays(0)
+	var first: int = batch.v.size()
+	for vertex in arrays[Mesh.ARRAY_VERTEX]:
+		batch.v.append(xform * vertex)
+	for normal in arrays[Mesh.ARRAY_NORMAL]:
+		batch.n.append(xform.basis * normal)
+	for uv in arrays[Mesh.ARRAY_TEX_UV]:
+		batch.uv.append(uv * tiling)
+	for index in arrays[Mesh.ARRAY_INDEX]:
+		batch.i.append(first + index)
+	var tangents = arrays[Mesh.ARRAY_TANGENT]
+	if tangents != null:
+		for i in range(0, tangents.size(), 4):
+			var tangent := xform.basis * Vector3(tangents[i], tangents[i + 1], tangents[i + 2])
+			batch.t.append_array([tangent.x, tangent.y, tangent.z, tangents[i + 3]])
 
 
 # --- boundary --------------------------------------------------------------

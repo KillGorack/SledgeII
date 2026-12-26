@@ -23,6 +23,4 @@ func _tint(particles: GPUParticles3D, color: Color) -> void:
 	var mat := particles.material_override
 	if not (mat is StandardMaterial3D):
 		return
-	mat = mat.duplicate()
-	mat.albedo_color = color
-	particles.material_override = mat
+	particles.material_override = Utilities.tinted(mat, color)

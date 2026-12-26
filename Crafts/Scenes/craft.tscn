@@ -12,6 +12,7 @@
 [ext_resource type="Script" uid="uid://du7bg1pw2tnpr" path="res://Crafts/_scripts/reticle.gd" id="11_wiinl"]
 [ext_resource type="Resource" uid="uid://bsww8jv3xka45" path="res://Weapons/settings/MKIII_CEB.tres" id="12_8eb0h"]
 [ext_resource type="Resource" uid="uid://cra5ynqajpxse" path="res://Weapons/settings/basic_cannon.tres" id="12_cannon"]
+[ext_resource type="Resource" uid="uid://shdcymjutrua" path="res://Weapons/settings/chain_gun.tres" id="12_chain_gun"]
 [ext_resource type="Resource" uid="uid://qqc2vwxrscfy" path="res://Weapons/settings/Repulsor.tres" id="13_repulsor"]
 [ext_resource type="Resource" uid="uid://b5trap215xo20" path="res://Weapons/settings/Detno.tres" id="14_detno"]
 [ext_resource type="Resource" uid="uid://d2bcvfd5dw7pj" path="res://Weapons/settings/MKIV_CEB.tres" id="15_mkiv"]
@@ -161,7 +162,7 @@ public_visibility = false
 
 [node name="weapon_node" type="Node3D" parent="." unique_id=1782664371]
 script = ExtResource("7_weapon")
-weapon_settings = Array[ExtResource("10_4qjx5")]([ExtResource("15_xayyq"), ExtResource("11_twnxb"), ExtResource("12_8eb0h"), ExtResource("15_mkiv"), ExtResource("12_cannon"), ExtResource("14_detno"), ExtResource("13_repulsor"), ExtResource("16_8hncv"), ExtResource("18_v8gve")])
+weapon_settings = Array[ExtResource("10_4qjx5")]([ExtResource("15_xayyq"), ExtResource("11_twnxb"), ExtResource("12_8eb0h"), ExtResource("15_mkiv"), ExtResource("12_cannon"), ExtResource("12_chain_gun"), ExtResource("14_detno"), ExtResource("13_repulsor"), ExtResource("16_8hncv"), ExtResource("18_v8gve")])
 mine_settings = Array[ExtResource("mine_settings_script")]([ExtResource("mine_settings_res"), ExtResource("mine_force_res")])
 
 [node name="Hud_InGame" type="Control" parent="." unique_id=1814334772]

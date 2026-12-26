@@ -44,8 +44,9 @@ enum ReloadOn { NEUTRAL, CAPTURED }
 @export var projectile_prefab: PackedScene
 # What sort of weapon this is. Boosts (powerup.gd) only apply to the
 # kinds they list: lasers and plasma are LASER, rockets and shells are MISSILE,
-# thrown objects like the D20 are OBJECT.
-enum WeaponKind { LASER, MISSILE, OBJECT }
+# thrown objects like the D20 are OBJECT. No powerup affects a BULLET (the Chain Gun).
+# 4, not 3: a kind's bit is 1 << kind, and bit 3 is StatChange.CRAFT_BIT.
+enum WeaponKind { LASER, MISSILE, OBJECT, BULLET = 4 }
 @export var weapon_kind: WeaponKind = WeaponKind.LASER
 # Multiplies the colour of this weapon's exhaust smoke (particles). White does
 # nothing; a boost raises it above 1 to make the smoke glow white. Unrelated
@@ -73,6 +74,8 @@ enum WeaponKind { LASER, MISSILE, OBJECT }
 @export var exhaust_prefab: PackedScene
 
 @export var launch_sound: AudioStream
+# How loud launch_sound plays: 1 = as loud as every other weapon, 2 = +6 dB.
+@export var launch_volume: float = 1.0
 @export var hit_sound: AudioStream
 @export var crit_sound: AudioStream
 
@@ -94,6 +97,9 @@ enum WeaponKind { LASER, MISSILE, OBJECT }
 
 @export var projectile_count: int = 1
 @export var projectile_spacing: float = 0.0
+# Each shot leaves up to this many degrees off the barrel, in a random direction. 0 = dead straight.
+# Rolled once by the shooter (weapon_node.gd::_fire_current), so every peer sees the same shot.
+@export var spread_degrees: float = 0.0
 
 @export var projectile_recoil: float = 0.0
 

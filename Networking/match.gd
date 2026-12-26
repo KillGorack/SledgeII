@@ -1470,7 +1470,7 @@ func _create_volley(first_id: int, weapon_settings_path: String, team: String, m
 		projectile.fast_forward(fast_forward)
 		created.append(projectile)
 	if play_launch_sound and settings.launch_sound:
-		Utilities.play_sound(settings.launch_sound, muzzle_transform.origin + Vector3.UP * 2.0, 0.1)
+		Utilities.play_sound(settings.launch_sound, muzzle_transform.origin + Vector3.UP * 2.0, 0.1 * settings.launch_volume)
 	return created
 
 

@@ -23,6 +23,10 @@ const GUN_POWER_SCALE := 0.5
 
 var current_power: float = 0.0
 
+# Seconds between charging steps: each one measures the distance to every recon and gun on the map.
+const CHARGE_INTERVAL := 0.1
+var _since_charge := randf() * CHARGE_INTERVAL # random start, so crafts don't all step in the same frame
+
 @onready var body: Node3D = get_parent()
 
 
@@ -33,6 +37,11 @@ func _process(delta: float) -> void:
 		return
 	if stats == null:
 		return
+	_since_charge += delta
+	if _since_charge < CHARGE_INTERVAL:
+		return
+	delta = _since_charge
+	_since_charge = 0.0
 	# Real team now that one exists (was a host/client placeholder before -
 	# see ReconStation.color_for_team for the string<->enum translation).
 	var weapon_node = body.get_node_or_null("weapon_node")

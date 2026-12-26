@@ -69,6 +69,9 @@ var _on_capture_aborted: Callable
 # Absolute timestamp, same reasoning as weapon_node.gd's _server_next_fire_time
 # - a per-frame countdown drifts against wall-clock cool_down over many shots.
 var _next_fire_time: float = 0.0
+# Seconds between looks for a target while there is none (same as sentry.gd). Every tick was far too much on a
+# map with dozens of recon guns.
+const SCAN_INTERVAL := 0.15
 
 
 func _ready() -> void:
@@ -106,6 +109,8 @@ func _physics_process(_delta: float) -> void:
 		return
 	var target := _find_target()
 	if target == null:
+		# A little random, so the guns don't all look in the same tick.
+		_next_fire_time = now + SCAN_INTERVAL * randf_range(0.8, 1.2)
 		return
 	_next_fire_time = now + weapon_settings.cool_down
 	_fire_at(target)

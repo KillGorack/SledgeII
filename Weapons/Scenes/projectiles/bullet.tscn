@@ -1,0 +1,70 @@
+[gd_scene format=3 uid="uid://bdq73k1fi13d2"]
+
+[ext_resource type="Script" uid="uid://75sa32sebpqn" path="res://Weapons/_scripts/collision_handler.gd" id="1_script"]
+[ext_resource type="Script" uid="uid://biys1pm4lkkaq" path="res://Weapons/_scripts/tracer.gd" id="3_tracer"]
+[ext_resource type="Script" uid="uid://bmv00hvqj3l1f" path="res://Materials/Shaders/colorable_mesh.gd" id="4_cmesh"]
+[ext_resource type="Texture2D" uid="uid://d24a1wpkenydh" path="res://Materials/Textures/Particles/Sun.png" id="6_glow"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_glow"]
+transparency = 1
+shading_mode = 0
+albedo_texture = ExtResource("6_glow")
+billboard_mode = 1
+billboard_keep_scale = true
+
+[sub_resource type="QuadMesh" id="QuadMesh_glow"]
+size = Vector2(0.1, 0.1)
+
+[sub_resource type="Gradient" id="Gradient_streak"]
+colors = PackedColorArray(1, 1, 1, 0, 1, 1, 1, 1)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_streak"]
+gradient = SubResource("Gradient_streak")
+width = 4
+fill_to = Vector2(0, 0.5)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_streak"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+albedo_texture = SubResource("GradientTexture2D_streak")
+emission_enabled = true
+emission = Color(1, 1, 1, 1)
+emission_energy_multiplier = 3.0
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_streak"]
+top_radius = 0.0
+bottom_radius = 0.01
+radial_segments = 6
+rings = 1
+cap_top = false
+cap_bottom = false
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_bullet"]
+radius = 0.05
+
+[node name="Bullet" type="RigidBody3D" unique_id=1353642900]
+mass = 0.01
+continuous_cd = true
+contact_monitor = true
+max_contacts_reported = 1
+script = ExtResource("1_script")
+
+[node name="Glow" type="MeshInstance3D" parent="." unique_id=1670079321]
+material_override = SubResource("StandardMaterial3D_glow")
+cast_shadow = 0
+mesh = SubResource("QuadMesh_glow")
+script = ExtResource("4_cmesh")
+
+[node name="Streak" type="MeshInstance3D" parent="." unique_id=1695503372]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 1)
+material_override = SubResource("StandardMaterial3D_streak")
+cast_shadow = 0
+mesh = SubResource("CylinderMesh_streak")
+script = ExtResource("3_tracer")
+
+[node name="Collider" type="CollisionShape3D" parent="." unique_id=193377530]
+shape = SubResource("SphereShape3D_bullet")
+
+[node name="RayCast3D" type="RayCast3D" parent="." unique_id=849085797]
+target_position = Vector3(0, 0, -1)
