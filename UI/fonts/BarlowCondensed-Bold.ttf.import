@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://5pbpsnst7me3"
-path="res://.godot/imported/Rajdhani-Bold.ttf-67700170b5dafcc590bd0af9eef3fd0d.fontdata"
+uid="uid://1t1mql502oyt"
+path="res://.godot/imported/BarlowCondensed-Bold.ttf-e5bdb85a3dd84ef3c6a24da3d4008c86.fontdata"
 
 [deps]
 
-source_file="res://UI/fonts/Rajdhani-Bold.ttf"
-dest_files=["res://.godot/imported/Rajdhani-Bold.ttf-67700170b5dafcc590bd0af9eef3fd0d.fontdata"]
+source_file="res://UI/fonts/BarlowCondensed-Bold.ttf"
+dest_files=["res://.godot/imported/BarlowCondensed-Bold.ttf-e5bdb85a3dd84ef3c6a24da3d4008c86.fontdata"]
 
 [params]
 

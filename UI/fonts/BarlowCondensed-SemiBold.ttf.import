@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://c2xydc62sxa55"
-path="res://.godot/imported/Rajdhani-SemiBold.ttf-55ee26555a7d6d1edaf7686b624ad78f.fontdata"
+uid="uid://c0e36aio672qh"
+path="res://.godot/imported/BarlowCondensed-SemiBold.ttf-bc13b10cb193e187361613d94b4b8f93.fontdata"
 
 [deps]
 
-source_file="res://UI/fonts/Rajdhani-SemiBold.ttf"
-dest_files=["res://.godot/imported/Rajdhani-SemiBold.ttf-55ee26555a7d6d1edaf7686b624ad78f.fontdata"]
+source_file="res://UI/fonts/BarlowCondensed-SemiBold.ttf"
+dest_files=["res://.godot/imported/BarlowCondensed-SemiBold.ttf-bc13b10cb193e187361613d94b4b8f93.fontdata"]
 
 [params]
 

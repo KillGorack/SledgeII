@@ -7,12 +7,20 @@ class_name CreativeThumbnail
 #
 # var image: Image = await CreativeThumbnail.render(self, level_content)
 
-const SIZE := Vector2i(640, 360)
+const SIZE := Vector2i(1280, 720)   # the most the server takes
 const PITCH := deg_to_rad(42.0)
 const YAW := deg_to_rad(-45.0)
 const FOV := 54.4          # horizontal, the 35 mm lens the pipeline uses
 const MARGIN := 0.96       # the footprint fills at most this much of the frame width
 const BLEED := 0.04        # top and bottom may run this far (fraction of height) out of frame: zooms in on the detail
+
+
+# A thumbnail as the server sent it (JPG, or PNG for older ones). Null if it is neither.
+static func decode(body: PackedByteArray) -> Image:
+	var image := Image.new()
+	var is_png := body.slice(0, 4) == PackedByteArray([0x89, 0x50, 0x4E, 0x47])
+	var error := image.load_png_from_buffer(body) if is_png else image.load_jpg_from_buffer(body)
+	return image if error == OK else null
 
 
 # Draws the level off screen and returns the picture, or null when nothing can be drawn (headless) or it is empty.

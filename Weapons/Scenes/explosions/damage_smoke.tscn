@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://cyca6s4fhq6ra"]
 
-[ext_resource type="Texture2D" uid="uid://cejojjg67d8af" path="res://Materials/Textures/Particles/T_smoke_flipbook.png" id="1_g3jc6"]
+[ext_resource type="Texture2D" uid="uid://tot3viie7wb6" path="res://Materials/Textures/Particles/smoke_wispy.png" id="1_g3jc6"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_gckcn"]
 transparency = 1

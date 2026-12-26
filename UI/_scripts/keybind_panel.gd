@@ -5,10 +5,9 @@ extends MarginContainer
 # (fine aim is Shift). Esc cancels. Edits go straight into the InputMap through Keybinds, so they are live in the
 # match and the builder as soon as you play.
 
-const KEY_COLOR := Color(1.0, 0.8, 0.3)
-const WARN_COLOR := Color(0.85, 0.47, 0.51)
+const WARN_COLOR := Color("e5736d")
 
-var _rows: Dictionary = {} # action -> {"button": Button, "note": Label, "reset": Button}
+var _rows: Dictionary = {} # action -> {"label": Label, "button": Button, "note": Label, "reset": Button}
 var _listening: String = ""
 var _held_modifier: Key = KEY_NONE # a modifier pressed with nothing else yet: it may turn out to be the binding
 
@@ -22,8 +21,13 @@ func _ready() -> void:
 	add_child(scroll)
 	var column := VBoxContainer.new()
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	column.add_theme_constant_override("separation", 6)
-	scroll.add_child(column)
+	column.add_theme_constant_override("separation", 24)
+	# Keeps the cards off the scroll bar.
+	var inset := MarginContainer.new()
+	inset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inset.add_theme_constant_override("margin_right", 16)
+	scroll.add_child(inset)
+	inset.add_child(column)
 
 	var top := HBoxContainer.new()
 	var hint := Label.new()
@@ -33,7 +37,7 @@ func _ready() -> void:
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(hint)
 	var reset_all := Button.new()
-	reset_all.text = "RESET ALL"
+	reset_all.text = "Reset all"
 	reset_all.focus_mode = Control.FOCUS_NONE
 	reset_all.pressed.connect(func() -> void:
 		_stop_listening()
@@ -42,17 +46,22 @@ func _ready() -> void:
 	column.add_child(top)
 
 	for group in Keybinds.REGISTRY:
-		var heading := Label.new()
-		heading.text = group[0].to_upper()
-		heading.add_theme_color_override("font_color", KEY_COLOR)
-		column.add_child(heading)
+		var card := SettingsCard.make(column, group[0])
+		card.add_theme_constant_override("separation", 16)
 		var grid := GridContainer.new()
 		grid.columns = 4
-		grid.add_theme_constant_override("h_separation", 14)
-		grid.add_theme_constant_override("v_separation", 4)
-		column.add_child(grid)
+		grid.add_theme_constant_override("h_separation", 12)
+		grid.add_theme_constant_override("v_separation", 8)
+		card.add_child(grid)
 		for row in group[2]:
 			_add_row(grid, row[0], row[1])
+
+	# Every group is its own grid: the longest name of them all sets the first column, so the buttons line up down the page.
+	var widest := 0.0
+	for row in _rows.values():
+		widest = maxf(widest, row.label.get_combined_minimum_size().x)
+	for row in _rows.values():
+		row.label.custom_minimum_size.x = widest
 
 	Keybinds.bindings_changed.connect(_refresh)
 	_refresh()
@@ -62,23 +71,24 @@ func _ready() -> void:
 func _add_row(grid: GridContainer, action: String, label_text: String) -> void:
 	var label := Label.new()
 	label.text = label_text
-	label.custom_minimum_size = Vector2(300, 0)
 	grid.add_child(label)
 	var button := Button.new()
-	button.custom_minimum_size = Vector2(200, 0)
+	button.custom_minimum_size = Vector2(240, 0)
+	button.clip_text = true # a long combination must not widen its group's column
 	button.focus_mode = Control.FOCUS_NONE
 	button.pressed.connect(_start_listening.bind(action))
 	grid.add_child(button)
 	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 12)
 	var clear := Button.new()
-	clear.text = "CLEAR"
+	clear.text = "Clear"
 	clear.focus_mode = Control.FOCUS_NONE
 	clear.pressed.connect(func() -> void:
 		_stop_listening()
 		Keybinds.unbind(action))
 	buttons.add_child(clear)
 	var reset := Button.new()
-	reset.text = "RESET"
+	reset.text = "Reset"
 	reset.focus_mode = Control.FOCUS_NONE
 	reset.pressed.connect(func() -> void:
 		_stop_listening()
@@ -88,7 +98,7 @@ func _add_row(grid: GridContainer, action: String, label_text: String) -> void:
 	var note := Label.new()
 	note.add_theme_color_override("font_color", WARN_COLOR)
 	grid.add_child(note)
-	_rows[action] = {"button": button, "note": note, "reset": reset}
+	_rows[action] = {"label": label, "button": button, "note": note, "reset": reset}
 
 
 func _refresh() -> void:
@@ -96,7 +106,7 @@ func _refresh() -> void:
 		var row: Dictionary = _rows[action]
 		var button: Button = row.button
 		button.text = "Press a key..." if action == _listening else Keybinds.key_text(action)
-		button.add_theme_color_override("font_color", KEY_COLOR if action == _listening else Color.WHITE)
+		button.add_theme_color_override("font_color", get_theme_color(&"accent", &"Menu") if action == _listening else button.get_theme_color("font_hover_color"))
 		(row.reset as Button).disabled = Keybinds.is_default(action)
 		var clashes := Keybinds.conflicts(action)
 		var names: PackedStringArray = []

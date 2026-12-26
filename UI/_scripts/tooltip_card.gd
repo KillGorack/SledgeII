@@ -3,17 +3,16 @@ class_name TooltipCard
 
 # Hover cards for the menus: a fixed width so long descriptions wrap instead of running across the screen.
 #
-#   make()  a small card - an optional title in the accent color, the text wrapped to WIDTH, an optional dim note.
+#   make()  a small card - an optional title, the text wrapped to WIDTH, an optional dim note.
 #           For controls that have a script (override _make_custom_tooltip and return this - see check_list.gd).
 #   wrap_text()  the same width for plain built-in controls (a CheckButton with tooltip_text can't build a card): their
 #           text gets line breaks, and the theme's tooltip panel draws it. wrap_all() does a whole screen at once.
 #
-# Either way the card sits in the theme's TooltipPanel (build_theme.gd: the dark panel with the cyan edge).
+# Either way the card sits in the theme's TooltipPanel (build_theme.gd: the menu's hover panel).
 
 const WIDTH := 320
 # Roughly WIDTH in characters of the tooltip font, for wrap_text(): the text is broken at words, never mid-word.
 const WRAP_CHARS := 44
-const TITLE_COLOR := Color(0.56, 0.85, 0.91)
 
 
 static func make(title: String, text: String, note: String = "") -> Control:
@@ -21,9 +20,8 @@ static func make(title: String, text: String, note: String = "") -> Control:
 	card.add_theme_constant_override("separation", 6)
 	if title != "":
 		var heading := Label.new()
-		heading.theme_type_variation = &"CapsLabel"
-		heading.text = title.to_upper()
-		heading.add_theme_color_override("font_color", TITLE_COLOR)
+		heading.theme_type_variation = &"StrongLabel"
+		heading.text = title
 		card.add_child(heading)
 	if text != "":
 		card.add_child(_wrapped_label(text, &"TooltipLabel"))

@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://ccxhqgq7uepr2"]
 
-[ext_resource type="Texture2D" uid="uid://cejojjg67d8af" path="res://Materials/Textures/Particles/T_smoke_flipbook.png" id="1_smoke"]
+[ext_resource type="Texture2D" uid="uid://tot3viie7wb6" path="res://Materials/Textures/Particles/smoke_wispy.png" id="1_smoke"]
 [ext_resource type="Script" uid="uid://chokjov3awsjq" path="res://Weapons/_scripts/exhaust.gd" id="2_smoke"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_smoke"]

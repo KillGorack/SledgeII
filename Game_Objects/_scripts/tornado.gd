@@ -10,7 +10,7 @@ class_name Tornado
 #
 # Set `bounds` (the XZ area it may roam, already shrunk by the margin) before adding it to the tree.
 
-const FLIPBOOK := preload("res://Materials/Textures/Particles/T_smoke_flipbook.png")
+const FLIPBOOK := preload("res://Materials/Textures/Particles/smoke_wispy.png")
 # A short wind recording (Roloxi, CC BY 4.0 - see the Credits screen), looped by _ready().
 const WIND := preload("res://Game_Objects/Sounds/tornado_wind.ogg")
 
@@ -67,7 +67,7 @@ func _build_funnel() -> GPUParticles3D:
 	material.albedo_color = Color(1.0, 1.0, 2.0)
 	material.albedo_texture = FLIPBOOK
 	material.emission_enabled = true
-	material.emission_energy_multiplier = 2.89
+	material.emission_energy_multiplier = 0.9
 	material.emission_texture = FLIPBOOK
 	material.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	material.particles_anim_h_frames = 8

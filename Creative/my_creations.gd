@@ -45,39 +45,42 @@ const THUMBNAIL_URL := "https://www.killgorack.com/PX4/downloader.php?ap=tanarus
 static var _thumb_cache: Dictionary = {}
 
 const BUTTON_HEIGHT := 46
-# The menu's card (a panel with corner brackets) and the pink it uses for the second card on a screen.
-const HUD_CARD := preload("res://UI/_scripts/hud_card.gd")
-const CARD_PINK := Color(0.84, 0.46, 0.63)
 
 
 func _ready() -> void:
 	# Two cards, like the other menu screens: the player's levels on the left, the selected one on the right.
 	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", 16)
-	add_child(columns)
+	columns.add_theme_constant_override("separation", 24)
+	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var screen := VBoxContainer.new()
+	screen.add_theme_constant_override("separation", 24)
+	add_child(screen)
+	var heading := Label.new()
+	heading.theme_type_variation = &"TitleLabel"
+	heading.text = "Community levels"
+	heading.custom_minimum_size.y = 48
+	screen.add_child(heading)
+	screen.add_child(columns)
 
-	var list_body := _card(columns, "MY LEVELS", 1.2)
+	var list_body := _card(columns, 1.0)
+	var list_heading := Label.new()
+	list_heading.theme_type_variation = &"HeaderLabel"
+	list_heading.text = "My levels"
+	list_body.add_child(list_heading)
 	_list = ItemList.new()
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_list.item_selected.connect(func(_i): _refresh_details())
 	_list.item_activated.connect(func(_i): _edit())
 	list_body.add_child(_list)
 
-	var card := _card(columns, "SELECTED LEVEL", 1.0, CARD_PINK)
-	card.add_child(HSeparator.new())
+	var card := _card(columns, 1.6)
 	_title = Label.new()
-	_title.theme_type_variation = &"TitleLabel"
-	_title.add_theme_font_size_override("font_size", 24)
+	_title.theme_type_variation = &"HeaderLabel"
 	_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	card.add_child(_title)
 	_thumb_frame = PanelContainer.new()
 	_thumb_frame.visible = false
-	var frame_style := StyleBoxFlat.new()
-	frame_style.bg_color = Color(0.008, 0.016, 0.035)
-	frame_style.set_border_width_all(1)
-	frame_style.border_color = Color(0.56, 0.85, 0.91, 0.55)
-	frame_style.set_content_margin_all(1)
-	_thumb_frame.add_theme_stylebox_override("panel", frame_style)
+	_thumb_frame.theme_type_variation = &"BarePanel"
 	# 16:9 like the picture itself, at a fixed size, so it never stretches or sits in bars.
 	_thumb_frame.custom_minimum_size = Vector2(448, 256)
 	_thumb_frame.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -96,18 +99,18 @@ func _ready() -> void:
 	_feedback = Label.new()
 	_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.add_child(_feedback)
-	# Two rows, each filling the width: what you do to the level, then what you do with it online. The main action of each
-	# is coloured.
+	# Two rows, each filling the width: what you do to the level, then what you do with it online. Edit, the main
+	# action, is coloured.
 	var level_row := _button_row(card)
-	_add_button(level_row, "new", "NEW", _new)
-	_add_button(level_row, "edit", "EDIT", _edit, "primary")
-	_add_button(level_row, "rename", "RENAME", _rename)
-	_add_button(level_row, "copy", "DUPLICATE", _copy)
-	_add_button(level_row, "delete", "DELETE", _confirm_delete, "danger")
+	_add_button(level_row, "new", "New", _new)
+	_add_button(level_row, "edit", "Edit", _edit, "primary")
+	_add_button(level_row, "rename", "Rename", _rename)
+	_add_button(level_row, "copy", "Duplicate", _copy)
+	_add_button(level_row, "delete", "Delete", _confirm_delete, "danger")
 	var online_row := _button_row(card)
-	_add_button(online_row, "publish", "PUBLISH", _publish, "go")
-	_add_button(online_row, "unpublish", "REMOVE FROM SERVER", _confirm_unpublish)
-	_add_button(online_row, "refresh", "CHECK SERVER", _sync_with_server)
+	_add_button(online_row, "publish", "Publish", _publish)
+	_add_button(online_row, "unpublish", "Remove from server", _confirm_unpublish)
+	_add_button(online_row, "refresh", "Check server", _sync_with_server)
 
 	_name_dialog = ConfirmationDialog.new()
 	_name_dialog.min_size = Vector2(420, 0)
@@ -222,7 +225,7 @@ func _refresh_details() -> void:
 	for key in ["edit", "rename", "copy", "delete"]:
 		_buttons[key].disabled = level.is_empty() or _busy
 	_buttons.publish.disabled = level.is_empty() or _busy
-	_buttons.publish.text = "UPDATE" if not level.is_empty() and level.published_id > 0 else "PUBLISH"
+	_buttons.publish.text = "Update" if not level.is_empty() and level.published_id > 0 else "Publish"
 	_buttons.unpublish.visible = not level.is_empty() and level.published_id > 0
 	_buttons.unpublish.disabled = _busy
 	_show_thumbnail(level)
@@ -251,40 +254,27 @@ func _refresh_details() -> void:
 	_details.text = "\n".join(lines)
 
 
-# One of the screen's two cards, with its heading. Returns the column to put the card's contents in.
-func _card(parent: Control, heading: String, share: float, accent: Color = Color(0.56, 0.85, 0.91)) -> VBoxContainer:
-	var panel: PanelContainer = HUD_CARD.new()
-	panel.accent = accent
+# One of the screen's two cards. Returns the column to put the card's contents in.
+func _card(parent: Control, share: float) -> VBoxContainer:
+	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.size_flags_stretch_ratio = share
 	parent.add_child(panel)
 	var body := VBoxContainer.new()
-	body.add_theme_constant_override("separation", 10)
+	body.add_theme_constant_override("separation", 16)
 	panel.add_child(body)
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 10)
-	body.add_child(head)
-	var mark := Label.new()
-	mark.theme_type_variation = &"IndexLabel"
-	mark.text = "//"
-	head.add_child(mark)
-	var title := Label.new()
-	title.theme_type_variation = &"HeaderLabel"
-	title.text = heading
-	head.add_child(title)
 	return body
 
 
 # A row of buttons that share the full width equally, however many there are.
 func _button_row(parent: Control) -> HBoxContainer:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	row.add_theme_constant_override("separation", 12)
 	parent.add_child(row)
 	return row
 
 
-# A button in the menu theme's look. kind: "" plain, "primary" (the main thing to do), "go" (send it online),
-# "danger" (cannot be undone).
+# A button in the menu theme's look. kind: "" plain, "primary" (the main thing to do), "danger" (cannot be undone).
 func _add_button(row: Control, key: String, text: String, action: Callable, kind: String = "") -> void:
 	var button := Button.new()
 	button.text = text
@@ -293,7 +283,7 @@ func _add_button(row: Control, key: String, text: String, action: Callable, kind
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.clip_text = true
 	button.pressed.connect(action)
-	button.theme_type_variation = {"primary": &"AccentButton", "go": &"GoButton", "danger": &"DangerButton"}.get(kind, &"")
+	button.theme_type_variation = {"primary": &"AccentButton", "danger": &"DangerButton"}.get(kind, &"")
 	row.add_child(button)
 	_buttons[key] = button
 
@@ -317,9 +307,8 @@ func _show_thumbnail(level: Dictionary) -> void:
 func _thumb_received(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200 or body.size() < 8 or _thumb_for <= 0:
 		return
-	var image := Image.new()
-	var error := image.load_png_from_buffer(body) if body.slice(0, 4) == PackedByteArray([0x89, 0x50, 0x4E, 0x47]) else image.load_jpg_from_buffer(body)
-	if error != OK:
+	var image := CreativeThumbnail.decode(body)
+	if image == null:
 		return
 	var texture := ImageTexture.create_from_image(image)
 	_thumb_cache[_thumb_for] = texture
@@ -471,7 +460,7 @@ func _send_publish() -> void:
 	# The level's picture for the Create Game list. Nothing hangs on it: no picture just means a blank frame there.
 	var picture: Image = await CreativeThumbnail.render(self, content)
 	if picture:
-		fields["thumbnail"] = Marshalls.raw_to_base64(picture.save_png_to_buffer())
+		fields["thumbnail"] = Marshalls.raw_to_base64(picture.save_jpg_to_buffer(0.9))
 	_set_busy(true, "Publishing...")
 	var result := await CreativeApi.request(self, "publishLevel", fields)
 	if result.ok and CreativeStore.has_level(id):

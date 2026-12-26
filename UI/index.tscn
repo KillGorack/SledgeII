@@ -1,47 +1,25 @@
 [gd_scene format=3 uid="uid://3i2lruplttb"]
 
 [ext_resource type="Script" uid="uid://dp3ss8puir2iq" path="res://UI/_scripts/index.gd" id="1_4q77j"]
-[ext_resource type="Texture2D" uid="uid://chy7majjyx0r6" path="res://UI/backgrounds/starfield.png" id="5_q1cq1"]
-[ext_resource type="Texture2D" uid="uid://d0wltocm8ynx0" path="res://UI/images/SledgeTitle.png" id="12_nqws8"]
-[ext_resource type="Shader" uid="uid://qvwn58xdi1op" path="res://UI/shaders/menu_backdrop.gdshader" id="backdrop_shader"]
 [ext_resource type="Script" uid="uid://6o1mi31qspyp" path="res://UI/_scripts/check_list.gd" id="check_list"]
-[ext_resource type="Script" uid="uid://dyeor4xjf63j4" path="res://UI/_scripts/hud_card.gd" id="hud_card"]
-[ext_resource type="Shader" uid="uid://dge5ni8gu6je2" path="res://UI/shaders/intel_frame.gdshader" id="intel_shader"]
 [ext_resource type="Script" uid="uid://bsnccu8ekbcmf" path="res://UI/_scripts/keybind_panel.gd" id="keybind_panel"]
 [ext_resource type="Script" uid="uid://debyhb0ptjyoc" path="res://Creative/my_creations.gd" id="my_creations_script"]
-[ext_resource type="Shader" uid="uid://cjjgnvw1sdf84" path="res://UI/shaders/logo_sheen.gdshader" id="sheen_shader"]
+[ext_resource type="Shader" path="res://UI/shaders/menu_sky.gdshader" id="sky_shader"]
+[ext_resource type="Texture2D" uid="uid://bw3fucve2hdv2" path="res://Materials/Textures/Particles/standard_noise_2K.png" id="sky_noise"]
+[ext_resource type="Shader" path="res://UI/shaders/login_arena.gdshader" id="arena_shader"]
+[ext_resource type="Script" path="res://UI/_scripts/login_slideshow.gd" id="login_slideshow"]
 [ext_resource type="Theme" uid="uid://dmlpyqe111b7r" path="res://UI/theme/sledge_theme.tres" id="sledge_theme"]
 [ext_resource type="Script" uid="uid://bg7rj45odwhv2" path="res://UI/_scripts/sound_panel.gd" id="sound_panel"]
 [ext_resource type="Script" uid="uid://chkk7i1c2auin" path="res://UI/_scripts/video_panel.gd" id="video_panel"]
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_backdrop"]
-shader = ExtResource("backdrop_shader")
-shader_parameter/stars = ExtResource("5_q1cq1")
-shader_parameter/color_deep = Color(0.012, 0.016, 0.045, 1)
-shader_parameter/color_violet = Color(0.41, 0.39, 0.74, 1)
-shader_parameter/color_pink = Color(0.83, 0.44, 0.6, 1)
-shader_parameter/color_cyan = Color(0.53, 0.82, 0.9, 1)
-shader_parameter/horizon = 0.6
-shader_parameter/grid_speed = 0.35
-shader_parameter/intensity = 1.0
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_screens"]
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_sheen"]
-shader = ExtResource("sheen_shader")
-shader_parameter/period = 5.0
-shader_parameter/band_width = 0.09
-shader_parameter/strength = 0.85
-shader_parameter/lift = 1.5
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_sky"]
+shader = ExtResource("sky_shader")
+shader_parameter/noise_texture = ExtResource("sky_noise")
 
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_intel"]
-shader = ExtResource("intel_shader")
-shader_parameter/tint = Color(0.56, 0.85, 0.91, 1)
-shader_parameter/bracket_inset = 10.0
-shader_parameter/bracket_length = 28.0
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_navline"]
-bg_color = Color(0.56, 0.85, 0.91, 1)
-shadow_color = Color(0.56, 0.85, 0.91, 0.55)
-shadow_size = 8
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_arena"]
+shader = ExtResource("arena_shader")
 
 [node name="Index" type="Control" unique_id=354085012]
 layout_mode = 3
@@ -55,9 +33,7 @@ script = ExtResource("1_4q77j")
 
 [node name="HTTPRequest" type="HTTPRequest" parent="." unique_id=194110861]
 
-[node name="Backdrop" type="ColorRect" parent="." unique_id=1764327628]
-unique_name_in_owner = true
-material = SubResource("ShaderMaterial_backdrop")
+[node name="Ground" type="ColorRect" parent="."]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -65,7 +41,33 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(0.012, 0.016, 0.045, 1)
+color = Color(0.0823529, 0.0901961, 0.101961, 1)
+
+[node name="Backdrop" type="ColorRect" parent="." unique_id=1764327628]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+material = SubResource("ShaderMaterial_sky")
+
+[node name="Arenas" type="Control" parent="Backdrop"]
+unique_name_in_owner = true
+material = SubResource("ShaderMaterial_arena")
+modulate = Color(1, 1, 1, 0.4)
+layout_mode = 1
+anchors_preset = 15
+anchor_left = 0.083
+anchor_top = 0.083
+anchor_right = 0.917
+anchor_bottom = 0.917
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("login_slideshow")
 
 [node name="Layout" type="VBoxContainer" parent="." unique_id=715901948]
 layout_mode = 1
@@ -78,53 +80,49 @@ theme_override_constants/separation = 0
 
 [node name="TopBar" type="PanelContainer" parent="Layout" unique_id=723642559]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 84)
 layout_mode = 2
 theme_type_variation = &"TopBar"
+custom_minimum_size = Vector2(0, 80)
 
 [node name="Row" type="HBoxContainer" parent="Layout/TopBar" unique_id=617159734]
 layout_mode = 2
 theme_override_constants/separation = 14
 
-[node name="Logo" type="TextureRect" parent="Layout/TopBar/Row" unique_id=474226749]
+[node name="Logo" type="Label" parent="Layout/TopBar/Row" unique_id=474226749]
 unique_name_in_owner = true
-material = SubResource("ShaderMaterial_sheen")
-custom_minimum_size = Vector2(200, 66)
 layout_mode = 2
-size_flags_vertical = 4
-texture = ExtResource("12_nqws8")
-expand_mode = 1
-stretch_mode = 5
+theme_type_variation = &"LogoLabel"
+text = "SLEDGE 2"
 
 [node name="LogoGap" type="Control" parent="Layout/TopBar/Row" unique_id=964155041]
-custom_minimum_size = Vector2(10, 0)
 layout_mode = 2
+custom_minimum_size = Vector2(36, 0)
 
 [node name="Nav" type="HBoxContainer" parent="Layout/TopBar/Row" unique_id=612554589]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 0
+theme_override_constants/separation = 32
 
 [node name="nav_create" type="Button" parent="Layout/TopBar/Row/Nav" unique_id=1394473044]
 layout_mode = 2
 focus_mode = 0
 theme_type_variation = &"NavButton"
 toggle_mode = true
-text = "CREATE GAME"
+text = "Create game"
 
 [node name="nav_join" type="Button" parent="Layout/TopBar/Row/Nav" unique_id=945657061]
 layout_mode = 2
 focus_mode = 0
 theme_type_variation = &"NavButton"
 toggle_mode = true
-text = "JOIN GAME"
+text = "Join game"
 
 [node name="nav_community" type="Button" parent="Layout/TopBar/Row/Nav" unique_id=306091676]
 layout_mode = 2
 focus_mode = 0
 theme_type_variation = &"NavButton"
 toggle_mode = true
-text = "COMMUNITY LEVELS"
+text = "Community levels"
 
 [node name="Spacer" type="Control" parent="Layout/TopBar/Row" unique_id=1652962976]
 layout_mode = 2
@@ -136,19 +134,12 @@ layout_mode = 2
 size_flags_vertical = 4
 theme_override_constants/separation = -2
 
-[node name="PilotCaption" type="Label" parent="Layout/TopBar/Row/PilotBox" unique_id=1799133448]
-layout_mode = 2
-theme_type_variation = &"CapsLabel"
-text = "PILOT"
-horizontal_alignment = 2
-
 [node name="PilotName" type="Label" parent="Layout/TopBar/Row/PilotBox" unique_id=456792783]
 unique_name_in_owner = true
 layout_mode = 2
-theme_type_variation = &"AccentLabel"
-theme_override_font_sizes/font_size = 20
 text = "Callsign"
 horizontal_alignment = 2
+theme_type_variation = &"StrongLabel"
 
 [node name="PilotGap" type="Control" parent="Layout/TopBar/Row" unique_id=368612211]
 custom_minimum_size = Vector2(6, 0)
@@ -160,7 +151,7 @@ layout_mode = 2
 size_flags_vertical = 4
 focus_mode = 0
 theme_type_variation = &"GhostButton"
-text = "SETTINGS"
+text = "Settings"
 
 [node name="btn_credits" type="Button" parent="Layout/TopBar/Row" unique_id=588233761]
 unique_name_in_owner = true
@@ -168,24 +159,24 @@ layout_mode = 2
 size_flags_vertical = 4
 focus_mode = 0
 theme_type_variation = &"GhostButton"
-text = "CREDITS"
+text = "Credits"
 
 [node name="btn_quit" type="Button" parent="Layout/TopBar/Row" unique_id=1389499205]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 4
 focus_mode = 0
-theme_type_variation = &"GhostDangerButton"
-text = "QUIT"
+text = "Quit"
+theme_type_variation = &"GhostButton"
 
 [node name="Stage" type="MarginContainer" parent="Layout" unique_id=505469892]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/margin_left = 28
-theme_override_constants/margin_top = 22
-theme_override_constants/margin_right = 28
-theme_override_constants/margin_bottom = 20
+theme_override_constants/margin_left = 40
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 40
+theme_override_constants/margin_bottom = 24
 
 [node name="Login Group" type="CenterContainer" parent="Layout/Stage" unique_id=796912160]
 unique_name_in_owner = true
@@ -193,75 +184,64 @@ visible = false
 layout_mode = 2
 
 [node name="Column" type="VBoxContainer" parent="Layout/Stage/Login Group" unique_id=566365540]
-custom_minimum_size = Vector2(520, 0)
 layout_mode = 2
-theme_override_constants/separation = 30
+custom_minimum_size = Vector2(480, 0)
+theme_override_constants/separation = 40
 
-[node name="BigLogo" type="TextureRect" parent="Layout/Stage/Login Group/Column" unique_id=1229043446]
-material = SubResource("ShaderMaterial_sheen")
+[node name="BigLogo" type="Label" parent="Layout/Stage/Login Group/Column" unique_id=1229043446]
 layout_mode = 2
-texture = ExtResource("12_nqws8")
-stretch_mode = 3
+theme_type_variation = &"LogoLabel"
+theme_override_font_sizes/font_size = 112
+text = "SLEDGE 2"
+horizontal_alignment = 1
 
 [node name="LoginCard" type="PanelContainer" parent="Layout/Stage/Login Group/Column" unique_id=1871858958]
 layout_mode = 2
-script = ExtResource("hud_card")
+theme_type_variation = &"LoginCard"
 
 [node name="Body" type="VBoxContainer" parent="Layout/Stage/Login Group/Column/LoginCard" unique_id=1879600130]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 24
 
-[node name="Head" type="HBoxContainer" parent="Layout/Stage/Login Group/Column/LoginCard/Body" unique_id=129098299]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="Index" type="Label" parent="Layout/Stage/Login Group/Column/LoginCard/Body/Head" unique_id=548554171]
-layout_mode = 2
-theme_type_variation = &"IndexLabel"
-text = "//"
-
-[node name="Title" type="Label" parent="Layout/Stage/Login Group/Column/LoginCard/Body/Head" unique_id=1211280158]
+[node name="Title" type="Label" parent="Layout/Stage/Login Group/Column/LoginCard/Body" unique_id=1211280158]
 layout_mode = 2
 theme_type_variation = &"HeaderLabel"
-text = "PILOT LOGIN"
+text = "Log in"
 
-[node name="Rule" type="HSeparator" parent="Layout/Stage/Login Group/Column/LoginCard/Body" unique_id=1253749474]
+[node name="UsernameField" type="VBoxContainer" parent="Layout/Stage/Login Group/Column/LoginCard/Body"]
 layout_mode = 2
+theme_override_constants/separation = 8
 
-[node name="UsernameCaption" type="Label" parent="Layout/Stage/Login Group/Column/LoginCard/Body" unique_id=1269796568]
+[node name="UsernameCaption" type="Label" parent="Layout/Stage/Login Group/Column/LoginCard/Body/UsernameField" unique_id=1269796568]
 layout_mode = 2
-theme_type_variation = &"CapsLabel"
-text = "USERNAME"
+text = "Username"
 
-[node name="txt_username" type="LineEdit" parent="Layout/Stage/Login Group/Column/LoginCard/Body" unique_id=986379304]
+[node name="txt_username" type="LineEdit" parent="Layout/Stage/Login Group/Column/LoginCard/Body/UsernameField" unique_id=986379304]
 unique_name_in_owner = true
 layout_mode = 2
+custom_minimum_size = Vector2(0, 52)
 
-[node name="FieldGap" type="Control" parent="Layout/Stage/Login Group/Column/LoginCard/Body" unique_id=2088583409]
-custom_minimum_size = Vector2(0, 4)
+[node name="PasswordField" type="VBoxContainer" parent="Layout/Stage/Login Group/Column/LoginCard/Body"]
 layout_mode = 2
+theme_override_constants/separation = 8
 
-[node name="PasswordCaption" type="Label" parent="Layout/Stage/Login Group/Column/LoginCard/Body" unique_id=836462109]
+[node name="PasswordCaption" type="Label" parent="Layout/Stage/Login Group/Column/LoginCard/Body/PasswordField" unique_id=836462109]
 layout_mode = 2
-theme_type_variation = &"CapsLabel"
-text = "PASSWORD"
+text = "Password"
 
-[node name="txt_password" type="LineEdit" parent="Layout/Stage/Login Group/Column/LoginCard/Body" unique_id=1003775121]
+[node name="txt_password" type="LineEdit" parent="Layout/Stage/Login Group/Column/LoginCard/Body/PasswordField" unique_id=1003775121]
 unique_name_in_owner = true
 layout_mode = 2
 secret = true
-
-[node name="ButtonGap" type="Control" parent="Layout/Stage/Login Group/Column/LoginCard/Body" unique_id=171224962]
-custom_minimum_size = Vector2(0, 10)
-layout_mode = 2
+custom_minimum_size = Vector2(0, 52)
 
 [node name="btn_submit_login" type="Button" parent="Layout/Stage/Login Group/Column/LoginCard/Body" unique_id=1006141747]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 54)
 layout_mode = 2
 focus_mode = 0
-theme_type_variation = &"PrimaryButton"
-text = "LOG IN"
+text = "Log in"
+custom_minimum_size = Vector2(0, 52)
+theme_type_variation = &"AccentButton"
 
 [node name="RegisterRow" type="HBoxContainer" parent="Layout/Stage/Login Group/Column/LoginCard/Body" unique_id=1924374145]
 layout_mode = 2
@@ -271,55 +251,56 @@ theme_override_constants/separation = 12
 layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"DimLabel"
-text = "No account yet? It is free on killgorack.com."
+text = "No account yet? It is free."
 
 [node name="btn_register" type="Button" parent="Layout/Stage/Login Group/Column/LoginCard/Body/RegisterRow" unique_id=910810729]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-theme_type_variation = &"GhostButton"
-text = "REGISTER"
+text = "Register"
+custom_minimum_size = Vector2(0, 48)
 
-[node name="Team Select" type="CenterContainer" parent="Layout/Stage" unique_id=935963543]
+[node name="Team Select" type="VBoxContainer" parent="Layout/Stage" unique_id=935963543]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
+theme_override_constants/separation = 24
 
-[node name="Column" type="VBoxContainer" parent="Layout/Stage/Team Select" unique_id=1314329668]
-custom_minimum_size = Vector2(1120, 0)
+[node name="Head" type="HBoxContainer" parent="Layout/Stage/Team Select"]
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
-theme_override_constants/separation = 22
 
-[node name="TeamSelectTitle" type="Label" parent="Layout/Stage/Team Select/Column" unique_id=354940666]
+[node name="TeamSelectTitle" type="Label" parent="Layout/Stage/Team Select/Head" unique_id=354940666]
 layout_mode = 2
 theme_type_variation = &"TitleLabel"
-text = "CHOOSE YOUR TEAM"
-horizontal_alignment = 1
+text = "Choose your team"
+size_flags_horizontal = 3
 
-[node name="JoinVehicleRow" type="HBoxContainer" parent="Layout/Stage/Team Select/Column" unique_id=118251281]
+[node name="JoinVehicleRow" type="HBoxContainer" parent="Layout/Stage/Team Select/Head" unique_id=118251281]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 14
 alignment = 1
+theme_override_constants/separation = 16
 
-[node name="Caption" type="Label" parent="Layout/Stage/Team Select/Column/JoinVehicleRow" unique_id=941166526]
+[node name="Caption" type="Label" parent="Layout/Stage/Team Select/Head/JoinVehicleRow" unique_id=941166526]
 layout_mode = 2
-theme_type_variation = &"CapsLabel"
-text = "YOUR VEHICLE"
+text = "Your vehicle"
 
-[node name="JoinVehiclePicker" type="OptionButton" parent="Layout/Stage/Team Select/Column/JoinVehicleRow" unique_id=1889663306]
+[node name="JoinVehiclePicker" type="OptionButton" parent="Layout/Stage/Team Select/Head/JoinVehicleRow" unique_id=1889663306]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(220, 0)
 layout_mode = 2
+size_flags_vertical = 4
 
-[node name="TeamRoster" type="HBoxContainer" parent="Layout/Stage/Team Select/Column" unique_id=241376833]
+[node name="TeamRoster" type="HBoxContainer" parent="Layout/Stage/Team Select" unique_id=241376833]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 340)
 layout_mode = 2
-theme_override_constants/separation = 16
+size_flags_vertical = 3
+theme_override_constants/separation = 24
 
-[node name="TeamSelectFeedback" type="Label" parent="Layout/Stage/Team Select/Column" unique_id=698302030]
+[node name="TeamSelectFeedback" type="Label" parent="Layout/Stage/Team Select" unique_id=698302030]
 unique_name_in_owner = true
+visible = false
 layout_mode = 2
 theme_override_colors/font_color = Color(0.85, 0.47, 0.51, 1)
 horizontal_alignment = 1
@@ -328,33 +309,28 @@ horizontal_alignment = 1
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
-script = ExtResource("hud_card")
+theme_type_variation = &"BarePanel"
 
 [node name="Body" type="VBoxContainer" parent="Layout/Stage/Settings" unique_id=1507794547]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 24
 
 [node name="Head" type="HBoxContainer" parent="Layout/Stage/Settings/Body" unique_id=1004536258]
 layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="Index" type="Label" parent="Layout/Stage/Settings/Body/Head" unique_id=596150463]
-layout_mode = 2
-theme_type_variation = &"IndexLabel"
-text = "//"
+custom_minimum_size = Vector2(0, 48)
+theme_override_constants/separation = 12
 
 [node name="Title" type="Label" parent="Layout/Stage/Settings/Body/Head" unique_id=2144312417]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_type_variation = &"HeaderLabel"
-text = "SETTINGS"
+text = "Settings"
+theme_type_variation = &"TitleLabel"
 
 [node name="btn_settings_back" type="Button" parent="Layout/Stage/Settings/Body/Head" unique_id=1066590730]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-theme_type_variation = &"GhostButton"
-text = "BACK"
+text = "Back"
 
 [node name="Tabs" type="TabContainer" parent="Layout/Stage/Settings/Body" unique_id=1423861256]
 layout_mode = 2
@@ -363,30 +339,18 @@ current_tab = 0
 
 [node name="Sounds" type="MarginContainer" parent="Layout/Stage/Settings/Body/Tabs" unique_id=1021047244]
 layout_mode = 2
-theme_override_constants/margin_left = 20
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 20
-theme_override_constants/margin_bottom = 20
 script = ExtResource("sound_panel")
 metadata/_tab_index = 0
 
 [node name="Video" type="MarginContainer" parent="Layout/Stage/Settings/Body/Tabs" unique_id=1838845534]
 visible = false
 layout_mode = 2
-theme_override_constants/margin_left = 20
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 20
-theme_override_constants/margin_bottom = 20
 script = ExtResource("video_panel")
 metadata/_tab_index = 1
 
 [node name="Inputs" type="MarginContainer" parent="Layout/Stage/Settings/Body/Tabs" unique_id=729349995]
 visible = false
 layout_mode = 2
-theme_override_constants/margin_left = 20
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 20
-theme_override_constants/margin_bottom = 20
 script = ExtResource("keybind_panel")
 metadata/_tab_index = 2
 
@@ -394,46 +358,40 @@ metadata/_tab_index = 2
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
-script = ExtResource("hud_card")
-accent = Color(0.84, 0.46, 0.63, 1)
+theme_type_variation = &"BarePanel"
 
 [node name="Body" type="VBoxContainer" parent="Layout/Stage/Credits" unique_id=1233336731]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 24
 
 [node name="Head" type="HBoxContainer" parent="Layout/Stage/Credits/Body" unique_id=1792275078]
 layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="Index" type="Label" parent="Layout/Stage/Credits/Body/Head" unique_id=502083568]
-layout_mode = 2
-theme_type_variation = &"IndexLabel"
-text = "//"
+custom_minimum_size = Vector2(0, 48)
+theme_override_constants/separation = 12
 
 [node name="Title" type="Label" parent="Layout/Stage/Credits/Body/Head" unique_id=1826340137]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_type_variation = &"HeaderLabel"
-text = "CREDITS"
+text = "Credits"
+theme_type_variation = &"TitleLabel"
 
 [node name="btn_licenses" type="Button" parent="Layout/Stage/Credits/Body/Head" unique_id=363041621]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-theme_type_variation = &"GhostButton"
-text = "LICENSES"
+text = "Licenses"
 
 [node name="btn_credits_back" type="Button" parent="Layout/Stage/Credits/Body/Head" unique_id=721797644]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-theme_type_variation = &"GhostButton"
-text = "BACK"
+text = "Back"
 
-[node name="Rule" type="HSeparator" parent="Layout/Stage/Credits/Body" unique_id=1683545493]
+[node name="Card" type="PanelContainer" parent="Layout/Stage/Credits/Body"]
 layout_mode = 2
+size_flags_vertical = 3
 
-[node name="CreditsText" type="RichTextLabel" parent="Layout/Stage/Credits/Body" unique_id=1869366306]
+[node name="CreditsText" type="RichTextLabel" parent="Layout/Stage/Credits/Body/Card" unique_id=1869366306]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
@@ -446,47 +404,38 @@ The credits are filled in when the game runs (see credits.gd)."
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxEmpty_screens")
 current_tab = 0
 tabs_visible = false
 
 [node name="Create Game" type="VBoxContainer" parent="Layout/Stage/Load Game" unique_id=1244792405]
 layout_mode = 2
-theme_override_constants/separation = 16
 metadata/_tab_index = 0
+theme_override_constants/separation = 24
 
 [node name="Columns" type="HBoxContainer" parent="Layout/Stage/Load Game/Create Game" unique_id=1992078715]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 16
+theme_override_constants/separation = 24
 
 [node name="ArenaCard" type="PanelContainer" parent="Layout/Stage/Load Game/Create Game/Columns" unique_id=1328410839]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 1.1
-script = ExtResource("hud_card")
 
 [node name="Body" type="VBoxContainer" parent="Layout/Stage/Load Game/Create Game/Columns/ArenaCard" unique_id=149741428]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 16
 
-[node name="Head" type="HBoxContainer" parent="Layout/Stage/Load Game/Create Game/Columns/ArenaCard/Body" unique_id=502609844]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="Index" type="Label" parent="Layout/Stage/Load Game/Create Game/Columns/ArenaCard/Body/Head" unique_id=1902251185]
-layout_mode = 2
-theme_type_variation = &"IndexLabel"
-text = "01"
-
-[node name="Title" type="Label" parent="Layout/Stage/Load Game/Create Game/Columns/ArenaCard/Body/Head" unique_id=786346063]
+[node name="Title" type="Label" parent="Layout/Stage/Load Game/Create Game/Columns/ArenaCard/Body" unique_id=786346063]
 layout_mode = 2
 theme_type_variation = &"HeaderLabel"
-text = "SELECT ARENA"
+text = "Arena"
 
 [node name="LevelFilterBar" type="HBoxContainer" parent="Layout/Stage/Load Game/Create Game/Columns/ArenaCard/Body" unique_id=493724221]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 12
 
 [node name="WorldList" type="Tree" parent="Layout/Stage/Load Game/Create Game/Columns/ArenaCard/Body" unique_id=1547194537]
 unique_name_in_owner = true
@@ -506,26 +455,10 @@ select_mode = 1
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_stretch_ratio = 1.4
-script = ExtResource("hud_card")
-accent = Color(0.84, 0.46, 0.63, 1)
 
 [node name="Body" type="VBoxContainer" parent="Layout/Stage/Load Game/Create Game/Columns/IntelCard" unique_id=137367853]
 layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="Head" type="HBoxContainer" parent="Layout/Stage/Load Game/Create Game/Columns/IntelCard/Body" unique_id=2030078265]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="Index" type="Label" parent="Layout/Stage/Load Game/Create Game/Columns/IntelCard/Body/Head" unique_id=1729297641]
-layout_mode = 2
-theme_type_variation = &"IndexLabel"
-text = "//"
-
-[node name="Title" type="Label" parent="Layout/Stage/Load Game/Create Game/Columns/IntelCard/Body/Head" unique_id=2062982712]
-layout_mode = 2
-theme_type_variation = &"HeaderLabel"
-text = "ARENA INTEL"
+theme_override_constants/separation = 16
 
 [node name="ThumbFrame" type="AspectRatioContainer" parent="Layout/Stage/Load Game/Create Game/Columns/IntelCard/Body" unique_id=401604956]
 unique_name_in_owner = true
@@ -540,26 +473,16 @@ theme_type_variation = &"InsetPanel"
 
 [node name="ThumbEmpty" type="Label" parent="Layout/Stage/Load Game/Create Game/Columns/IntelCard/Body/ThumbFrame" unique_id=2053478987]
 layout_mode = 2
-theme_type_variation = &"CapsLabel"
-text = "NO PICTURE"
+text = "No picture"
 horizontal_alignment = 1
 vertical_alignment = 1
+theme_type_variation = &"DimLabel"
 
 [node name="MapThumbnail" type="TextureRect" parent="Layout/Stage/Load Game/Create Game/Columns/IntelCard/Body/ThumbFrame" unique_id=515534035]
 unique_name_in_owner = true
 layout_mode = 2
 expand_mode = 1
 stretch_mode = 6
-
-[node name="ThumbScan" type="ColorRect" parent="Layout/Stage/Load Game/Create Game/Columns/IntelCard/Body/ThumbFrame" unique_id=1494791685]
-material = SubResource("ShaderMaterial_intel")
-layout_mode = 2
-mouse_filter = 2
-
-[node name="ThumbBorder" type="Panel" parent="Layout/Stage/Load Game/Create Game/Columns/IntelCard/Body/ThumbFrame" unique_id=1548005036]
-layout_mode = 2
-mouse_filter = 2
-theme_type_variation = &"FrameBorder"
 
 [node name="MapTitle" type="Label" parent="Layout/Stage/Load Game/Create Game/Columns/IntelCard/Body" unique_id=1514062976]
 unique_name_in_owner = true
@@ -571,11 +494,8 @@ text_overrun_behavior = 3
 [node name="MapByline" type="Label" parent="Layout/Stage/Load Game/Create Game/Columns/IntelCard/Body" unique_id=1126983724]
 unique_name_in_owner = true
 layout_mode = 2
-theme_type_variation = &"AccentLabel"
 text_overrun_behavior = 3
-
-[node name="Rule" type="HSeparator" parent="Layout/Stage/Load Game/Create Game/Columns/IntelCard/Body" unique_id=1697966982]
-layout_mode = 2
+theme_type_variation = &"DimLabel"
 
 [node name="MapDescription" type="RichTextLabel" parent="Layout/Stage/Load Game/Create Game/Columns/IntelCard/Body" unique_id=1302927833]
 unique_name_in_owner = true
@@ -586,36 +506,24 @@ text = "Pick a map from the list to see its details."
 [node name="SetupColumn" type="VBoxContainer" parent="Layout/Stage/Load Game/Create Game/Columns" unique_id=267776652]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 16
+unique_name_in_owner = true
+theme_override_constants/separation = 24
 
 [node name="PresetsCard" type="PanelContainer" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn" unique_id=100792934]
 layout_mode = 2
-script = ExtResource("hud_card")
 
 [node name="Body" type="VBoxContainer" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/PresetsCard" unique_id=1672142526]
 layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="Head" type="HBoxContainer" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/PresetsCard/Body" unique_id=2120928181]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="Index" type="Label" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/PresetsCard/Body/Head" unique_id=1700392336]
-layout_mode = 2
-theme_type_variation = &"IndexLabel"
-text = "02"
-
-[node name="Title" type="Label" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/PresetsCard/Body/Head" unique_id=499254525]
-layout_mode = 2
-theme_type_variation = &"HeaderLabel"
-text = "PRESETS"
-
-[node name="Rule" type="HSeparator" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/PresetsCard/Body" unique_id=1810248988]
-layout_mode = 2
+theme_override_constants/separation = 12
 
 [node name="PresetRow" type="HBoxContainer" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/PresetsCard/Body" unique_id=1207938166]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 24
+
+[node name="Title" type="Label" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/PresetsCard/Body/PresetRow" unique_id=499254525]
+layout_mode = 2
+theme_type_variation = &"HeaderLabel"
+text = "Preset"
 
 [node name="PresetPicker" type="OptionButton" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/PresetsCard/Body/PresetRow" unique_id=1316930192]
 unique_name_in_owner = true
@@ -637,7 +545,7 @@ max_length = 32
 
 [node name="PresetButtons" type="HBoxContainer" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/PresetsCard/Body" unique_id=1006225430]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 12
 
 [node name="btn_preset_new" type="Button" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/PresetsCard/Body/PresetButtons" unique_id=2056837541]
 unique_name_in_owner = true
@@ -645,8 +553,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 tooltip_text = "Save everything on the three tabs as a new preset, under a new name."
 focus_mode = 0
-theme_type_variation = &"GhostButton"
-text = "NEW"
+text = "New"
 
 [node name="btn_preset_save" type="Button" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/PresetsCard/Body/PresetButtons" unique_id=1648748767]
 unique_name_in_owner = true
@@ -654,8 +561,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 tooltip_text = "Save the three tabs over the preset you have loaded. With none loaded, asks for a name."
 focus_mode = 0
-theme_type_variation = &"GhostButton"
-text = "SAVE"
+text = "Save"
 
 [node name="btn_preset_delete" type="Button" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/PresetsCard/Body/PresetButtons" unique_id=538899349]
 unique_name_in_owner = true
@@ -663,66 +569,52 @@ layout_mode = 2
 size_flags_horizontal = 3
 tooltip_text = "Delete the loaded preset (click twice). Delete them all and the starting presets come back."
 focus_mode = 0
-theme_type_variation = &"GhostDangerButton"
-text = "DELETE"
+text = "Delete"
+theme_type_variation = &"DangerButton"
 
 [node name="RulesCard" type="PanelContainer" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn" unique_id=250335412]
 layout_mode = 2
 size_flags_vertical = 3
-script = ExtResource("hud_card")
 
 [node name="Body" type="VBoxContainer" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard" unique_id=926696008]
 layout_mode = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 12
 
-[node name="Head" type="HBoxContainer" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body" unique_id=467198998]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="Index" type="Label" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Head" unique_id=1090760501]
-layout_mode = 2
-theme_type_variation = &"IndexLabel"
-text = "03"
-
-[node name="Title" type="Label" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Head" unique_id=364249533]
+[node name="Title" type="Label" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body" unique_id=364249533]
 layout_mode = 2
 theme_type_variation = &"HeaderLabel"
-text = "MATCH SETUP"
-
-[node name="Rule" type="HSeparator" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body" unique_id=358840282]
-layout_mode = 2
+text = "Match setup"
 
 [node name="Tabs" type="HBoxContainer" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body" unique_id=1667747102]
 layout_mode = 2
-theme_override_constants/separation = 0
+theme_override_constants/separation = 24
 
 [node name="TabRules" type="Button" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Tabs" unique_id=1316777455]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-theme_type_variation = &"NavButton"
 toggle_mode = true
 button_pressed = true
-text = "RULES"
+text = "Rules"
+theme_type_variation = &"TabButton"
 
 [node name="TabLoadout" type="Button" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Tabs" unique_id=2104835100]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-theme_type_variation = &"NavButton"
 toggle_mode = true
-text = "LOADOUT"
+text = "Loadout"
+theme_type_variation = &"TabButton"
 
 [node name="TabDrops" type="Button" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Tabs" unique_id=1320267989]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-theme_type_variation = &"NavButton"
 toggle_mode = true
-text = "DROPS"
+text = "Drops"
+theme_type_variation = &"TabButton"
 
-[node name="TabGap" type="Control" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body" unique_id=255426701]
-custom_minimum_size = Vector2(0, 6)
+[node name="TabLine" type="HSeparator" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body"]
 layout_mode = 2
 
 [node name="Pages" type="VBoxContainer" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body" unique_id=535307205]
@@ -733,10 +625,11 @@ size_flags_vertical = 3
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 4
+theme_override_constants/separation = 0
 
 [node name="TeamRow" type="HBoxContainer" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Pages/RulesPage" unique_id=1927968336]
 layout_mode = 2
+custom_minimum_size = Vector2(0, 42)
 
 [node name="TeamLabel" type="Label" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Pages/RulesPage/TeamRow" unique_id=1728121588]
 layout_mode = 2
@@ -747,10 +640,15 @@ text = "Your team"
 unique_name_in_owner = true
 custom_minimum_size = Vector2(170, 0)
 layout_mode = 2
+size_flags_vertical = 4
+
+[node name="TeamLine" type="HSeparator" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Pages/RulesPage"]
+layout_mode = 2
 
 [node name="HostVehicleRow" type="HBoxContainer" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Pages/RulesPage" unique_id=1707077289]
 unique_name_in_owner = true
 layout_mode = 2
+custom_minimum_size = Vector2(0, 42)
 
 [node name="VehicleLabel" type="Label" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Pages/RulesPage/HostVehicleRow" unique_id=2111528891]
 layout_mode = 2
@@ -761,9 +659,10 @@ text = "Your vehicle"
 unique_name_in_owner = true
 custom_minimum_size = Vector2(170, 0)
 layout_mode = 2
+size_flags_vertical = 4
 
-[node name="PickerGap" type="Control" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Pages/RulesPage" unique_id=1075408764]
-custom_minimum_size = Vector2(0, 4)
+[node name="HostVehicleLine" type="HSeparator" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Pages/RulesPage"]
+unique_name_in_owner = true
 layout_mode = 2
 
 [node name="PublicGameCheck" type="CheckButton" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Pages/RulesPage" unique_id=1433985368]
@@ -773,6 +672,10 @@ tooltip_text = "Lists the game so people outside your network can join (the port
 focus_mode = 0
 button_pressed = true
 text = "Public game"
+custom_minimum_size = Vector2(0, 42)
+
+[node name="PublicGameLine" type="HSeparator" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Pages/RulesPage"]
+layout_mode = 2
 
 [node name="RocketsCheck" type="CheckButton" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Pages/RulesPage" unique_id=1045965186]
 unique_name_in_owner = true
@@ -781,6 +684,10 @@ tooltip_text = "Rockets (R) lift your craft. Off: nobody can use them. Flipping 
 focus_mode = 0
 button_pressed = true
 text = "Rockets"
+custom_minimum_size = Vector2(0, 42)
+
+[node name="RocketsLine" type="HSeparator" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Pages/RulesPage"]
+layout_mode = 2
 
 [node name="ReconCaptureCheck" type="CheckButton" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Pages/RulesPage" unique_id=128899067]
 unique_name_in_owner = true
@@ -789,12 +696,20 @@ tooltip_text = "Lets players capture recons. Off: recons stay as the map set the
 focus_mode = 0
 button_pressed = true
 text = "Recon capture"
+custom_minimum_size = Vector2(0, 42)
+
+[node name="ReconCaptureLine" type="HSeparator" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Pages/RulesPage"]
+layout_mode = 2
 
 [node name="DayNightCheck" type="CheckButton" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Pages/RulesPage" unique_id=1841491236]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
 text = "Day / night cycle"
+custom_minimum_size = Vector2(0, 42)
+
+[node name="DayNightLine" type="HSeparator" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Pages/RulesPage"]
+layout_mode = 2
 
 [node name="ShieldsCheck" type="CheckButton" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Pages/RulesPage" unique_id=1965380247]
 unique_name_in_owner = true
@@ -803,6 +718,10 @@ tooltip_text = "Crafts have shields. Off: no craft has any - every hit goes to a
 focus_mode = 0
 button_pressed = true
 text = "Shields"
+custom_minimum_size = Vector2(0, 42)
+
+[node name="ShieldsLine" type="HSeparator" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Pages/RulesPage"]
+layout_mode = 2
 
 [node name="ArmorCheck" type="CheckButton" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Pages/RulesPage" unique_id=1245346830]
 unique_name_in_owner = true
@@ -811,10 +730,15 @@ tooltip_text = "Crafts have armor. Off: no craft has any - what gets past the sh
 focus_mode = 0
 button_pressed = true
 text = "Armor"
+custom_minimum_size = Vector2(0, 42)
+
+[node name="ArmorLine" type="HSeparator" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Pages/RulesPage"]
+layout_mode = 2
 
 [node name="BotCountRow" type="HBoxContainer" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Pages/RulesPage" unique_id=1904417731]
 layout_mode = 2
 tooltip_text = "Computer-driven crafts added to every team, in a random mix of the crafts this game allows. They never take a player's place on a team."
+custom_minimum_size = Vector2(0, 42)
 
 [node name="BotCountLabel" type="Label" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Pages/RulesPage/BotCountRow" unique_id=1904417732]
 layout_mode = 2
@@ -826,10 +750,15 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(170, 0)
 layout_mode = 2
 focus_mode = 0
+size_flags_vertical = 4
+
+[node name="BotCountLine" type="HSeparator" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Pages/RulesPage"]
+layout_mode = 2
 
 [node name="BotSkillRow" type="HBoxContainer" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Pages/RulesPage" unique_id=1904417734]
 layout_mode = 2
 tooltip_text = "How well the bots aim and how quickly they react. Hard bots barely miss."
+custom_minimum_size = Vector2(0, 42)
 
 [node name="BotSkillLabel" type="Label" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Pages/RulesPage/BotSkillRow" unique_id=1904417735]
 layout_mode = 2
@@ -841,6 +770,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(170, 0)
 layout_mode = 2
 focus_mode = 0
+size_flags_vertical = 4
 
 [node name="LoadoutPage" type="VBoxContainer" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Pages" unique_id=1983266895]
 unique_name_in_owner = true
@@ -881,6 +811,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(170, 0)
 layout_mode = 2
 focus_mode = 0
+size_flags_vertical = 4
 
 [node name="DropsList" type="Tree" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Pages/DropsPage" unique_id=2036024110]
 unique_name_in_owner = true
@@ -890,32 +821,26 @@ script = ExtResource("check_list")
 
 [node name="DropsBulk" type="HBoxContainer" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Pages/DropsPage" unique_id=557704421]
 layout_mode = 2
-theme_override_constants/separation = 6
 alignment = 2
+theme_override_constants/separation = 12
 
 [node name="btn_drops_all" type="Button" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Pages/DropsPage/DropsBulk" unique_id=839489782]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-theme_type_variation = &"NavButton"
-text = "ALL"
+text = "All"
 
 [node name="btn_drops_none" type="Button" parent="Layout/Stage/Load Game/Create Game/Columns/SetupColumn/RulesCard/Body/Pages/DropsPage/DropsBulk" unique_id=1399221734]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-theme_type_variation = &"NavButton"
-text = "NONE"
+text = "None"
 
-[node name="Footer" type="PanelContainer" parent="Layout/Stage/Load Game/Create Game" unique_id=2043998472]
+[node name="Footer" type="HBoxContainer" parent="Layout/Stage/Load Game/Create Game" unique_id=2043998472]
 layout_mode = 2
-theme_type_variation = &"ActionBar"
+theme_override_constants/separation = 24
 
-[node name="Row" type="HBoxContainer" parent="Layout/Stage/Load Game/Create Game/Footer" unique_id=45528248]
-layout_mode = 2
-theme_override_constants/separation = 20
-
-[node name="HostSummary" type="RichTextLabel" parent="Layout/Stage/Load Game/Create Game/Footer/Row" unique_id=1226471984]
+[node name="HostSummary" type="RichTextLabel" parent="Layout/Stage/Load Game/Create Game/Footer" unique_id=1226471984]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
@@ -927,62 +852,61 @@ fit_content = true
 scroll_active = false
 autowrap_mode = 0
 
-[node name="btn_host" type="Button" parent="Layout/Stage/Load Game/Create Game/Footer/Row" unique_id=132010511]
+[node name="btn_host" type="Button" parent="Layout/Stage/Load Game/Create Game/Footer" unique_id=132010511]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(340, 56)
 layout_mode = 2
 focus_mode = 0
 theme_type_variation = &"PrimaryButton"
-text = "HOST GAME"
+text = "Host game"
 
-[node name="Join Game" type="HBoxContainer" parent="Layout/Stage/Load Game" unique_id=1438397021]
+[node name="Join Game" type="VBoxContainer" parent="Layout/Stage/Load Game" unique_id=1438397021]
 visible = false
 layout_mode = 2
-theme_override_constants/separation = 16
 metadata/_tab_index = 1
+theme_override_constants/separation = 24
 
-[node name="GamesCard" type="PanelContainer" parent="Layout/Stage/Load Game/Join Game" unique_id=1360731502]
+[node name="Head" type="HBoxContainer" parent="Layout/Stage/Load Game/Join Game" unique_id=1248186892]
 layout_mode = 2
-size_flags_horizontal = 3
-size_flags_stretch_ratio = 2.3
-script = ExtResource("hud_card")
+custom_minimum_size = Vector2(0, 48)
+theme_override_constants/separation = 16
 
-[node name="Body" type="VBoxContainer" parent="Layout/Stage/Load Game/Join Game/GamesCard" unique_id=911831217]
+[node name="Title" type="Label" parent="Layout/Stage/Load Game/Join Game/Head" unique_id=1885122136]
 layout_mode = 2
-theme_override_constants/separation = 12
+text = "Open games"
+theme_type_variation = &"TitleLabel"
 
-[node name="Head" type="HBoxContainer" parent="Layout/Stage/Load Game/Join Game/GamesCard/Body" unique_id=1248186892]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="Index" type="Label" parent="Layout/Stage/Load Game/Join Game/GamesCard/Body/Head" unique_id=324884568]
-layout_mode = 2
-theme_type_variation = &"IndexLabel"
-text = "//"
-
-[node name="Title" type="Label" parent="Layout/Stage/Load Game/Join Game/GamesCard/Body/Head" unique_id=1885122136]
-layout_mode = 2
-theme_type_variation = &"HeaderLabel"
-text = "OPEN GAMES"
-
-[node name="GameCount" type="Label" parent="Layout/Stage/Load Game/Join Game/GamesCard/Body/Head" unique_id=1094091970]
+[node name="GameCount" type="Label" parent="Layout/Stage/Load Game/Join Game/Head" unique_id=1094091970]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"DimLabel"
 
-[node name="btn_refresh" type="Button" parent="Layout/Stage/Load Game/Join Game/GamesCard/Body/Head" unique_id=1702398021]
+[node name="btn_refresh" type="Button" parent="Layout/Stage/Load Game/Join Game/Head" unique_id=1702398021]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-theme_type_variation = &"GhostButton"
-text = "REFRESH"
+text = "Refresh"
 
-[node name="ListStack" type="MarginContainer" parent="Layout/Stage/Load Game/Join Game/GamesCard/Body" unique_id=412081409]
+[node name="Columns" type="HBoxContainer" parent="Layout/Stage/Load Game/Join Game"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 24
+
+[node name="GamesCard" type="PanelContainer" parent="Layout/Stage/Load Game/Join Game/Columns" unique_id=1360731502]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 2.3
+
+[node name="Body" type="VBoxContainer" parent="Layout/Stage/Load Game/Join Game/Columns/GamesCard" unique_id=911831217]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ListStack" type="MarginContainer" parent="Layout/Stage/Load Game/Join Game/Columns/GamesCard/Body" unique_id=412081409]
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="GameList" type="Tree" parent="Layout/Stage/Load Game/Join Game/GamesCard/Body/ListStack" unique_id=674265230]
+[node name="GameList" type="Tree" parent="Layout/Stage/Load Game/Join Game/Columns/GamesCard/Body/ListStack" unique_id=674265230]
 unique_name_in_owner = true
 layout_mode = 2
 columns = 4
@@ -994,76 +918,54 @@ enable_drag_unfolding = false
 hide_root = true
 select_mode = 1
 
-[node name="NoGames" type="VBoxContainer" parent="Layout/Stage/Load Game/Join Game/GamesCard/Body/ListStack" unique_id=436433373]
+[node name="NoGames" type="VBoxContainer" parent="Layout/Stage/Load Game/Join Game/Columns/GamesCard/Body/ListStack" unique_id=436433373]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
 theme_override_constants/separation = 6
 
-[node name="Title" type="Label" parent="Layout/Stage/Load Game/Join Game/GamesCard/Body/ListStack/NoGames" unique_id=67933494]
+[node name="Title" type="Label" parent="Layout/Stage/Load Game/Join Game/Columns/GamesCard/Body/ListStack/NoGames" unique_id=67933494]
 layout_mode = 2
 theme_type_variation = &"HeaderLabel"
-theme_override_colors/font_color = Color(0.5, 0.6, 0.72, 1)
-theme_override_font_sizes/font_size = 20
-text = "NO OPEN GAMES"
+text = "No open games"
 horizontal_alignment = 1
 
-[node name="Note" type="Label" parent="Layout/Stage/Load Game/Join Game/GamesCard/Body/ListStack/NoGames" unique_id=2024884030]
+[node name="Note" type="Label" parent="Layout/Stage/Load Game/Join Game/Columns/GamesCard/Body/ListStack/NoGames" unique_id=2024884030]
 layout_mode = 2
 theme_type_variation = &"DimLabel"
 text = "Nobody is hosting right now. The list checks again by itself."
 horizontal_alignment = 1
 
-[node name="DetailCard" type="PanelContainer" parent="Layout/Stage/Load Game/Join Game" unique_id=967167613]
+[node name="DetailCard" type="PanelContainer" parent="Layout/Stage/Load Game/Join Game/Columns" unique_id=967167613]
 layout_mode = 2
 size_flags_horizontal = 3
-script = ExtResource("hud_card")
-accent = Color(0.84, 0.46, 0.63, 1)
 
-[node name="Body" type="VBoxContainer" parent="Layout/Stage/Load Game/Join Game/DetailCard" unique_id=1718092042]
+[node name="Body" type="VBoxContainer" parent="Layout/Stage/Load Game/Join Game/Columns/DetailCard" unique_id=1718092042]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 16
 
-[node name="Head" type="HBoxContainer" parent="Layout/Stage/Load Game/Join Game/DetailCard/Body" unique_id=1454388119]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="Index" type="Label" parent="Layout/Stage/Load Game/Join Game/DetailCard/Body/Head" unique_id=1566835571]
-layout_mode = 2
-theme_type_variation = &"IndexLabel"
-text = "//"
-
-[node name="Title" type="Label" parent="Layout/Stage/Load Game/Join Game/DetailCard/Body/Head" unique_id=1180551634]
-layout_mode = 2
-theme_type_variation = &"HeaderLabel"
-text = "GAME DETAILS"
-
-[node name="Rule" type="HSeparator" parent="Layout/Stage/Load Game/Join Game/DetailCard/Body" unique_id=1597608676]
-layout_mode = 2
-
-[node name="JoinTitle" type="Label" parent="Layout/Stage/Load Game/Join Game/DetailCard/Body" unique_id=971691774]
+[node name="JoinTitle" type="Label" parent="Layout/Stage/Load Game/Join Game/Columns/DetailCard/Body" unique_id=971691774]
 unique_name_in_owner = true
 layout_mode = 2
-theme_type_variation = &"TitleLabel"
-theme_override_font_sizes/font_size = 22
 text = "Select a game"
 text_overrun_behavior = 3
+theme_type_variation = &"HeaderLabel"
 
-[node name="JoinDetails" type="RichTextLabel" parent="Layout/Stage/Load Game/Join Game/DetailCard/Body" unique_id=906062303]
+[node name="JoinDetails" type="RichTextLabel" parent="Layout/Stage/Load Game/Join Game/Columns/DetailCard/Body" unique_id=906062303]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
 bbcode_enabled = true
 text = "Pick a game from the list to see who is hosting and what is allowed."
 
-[node name="btn_join" type="Button" parent="Layout/Stage/Load Game/Join Game/DetailCard/Body" unique_id=942251935]
+[node name="btn_join" type="Button" parent="Layout/Stage/Load Game/Join Game/Columns/DetailCard/Body" unique_id=942251935]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 56)
 layout_mode = 2
 focus_mode = 0
 theme_type_variation = &"PrimaryButton"
-text = "JOIN GAME"
+text = "Join game"
 
 [node name="Community Levels" type="MarginContainer" parent="Layout/Stage/Load Game" unique_id=1721904097]
 visible = false
@@ -1076,9 +978,9 @@ script = ExtResource("my_creations_script")
 
 [node name="StatusBar" type="PanelContainer" parent="Layout" unique_id=111935723]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 46)
 layout_mode = 2
 theme_type_variation = &"StatusBar"
+custom_minimum_size = Vector2(0, 44)
 
 [node name="Row" type="HBoxContainer" parent="Layout/StatusBar" unique_id=1727417684]
 layout_mode = 2
@@ -1095,14 +997,13 @@ color = Color(0.56, 0.85, 0.91, 1)
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 19
 text = "Sample text"
 text_overrun_behavior = 3
 
 [node name="MusicLabel" type="Label" parent="Layout/StatusBar/Row" unique_id=1705350605]
 layout_mode = 2
-theme_type_variation = &"CapsLabel"
-text = "MUSIC"
+text = "Music"
+theme_type_variation = &"DimLabel"
 
 [node name="MusicSlider" type="HSlider" parent="Layout/StatusBar/Row" unique_id=2066064014]
 unique_name_in_owner = true
@@ -1113,13 +1014,10 @@ focus_mode = 0
 max_value = 1.0
 step = 0.05
 
-[node name="VersionRule" type="VSeparator" parent="Layout/StatusBar/Row" unique_id=342768435]
-layout_mode = 2
-
 [node name="VersionLabel" type="Label" parent="Layout/StatusBar/Row" unique_id=9810052]
 unique_name_in_owner = true
 layout_mode = 2
-theme_type_variation = &"CapsLabel"
+theme_type_variation = &"DimLabel"
 
 [node name="NavLine" type="Panel" parent="." unique_id=539508838]
 unique_name_in_owner = true
@@ -1128,4 +1026,4 @@ layout_mode = 0
 offset_right = 120.0
 offset_bottom = 3.0
 mouse_filter = 2
-theme_override_styles/panel = SubResource("StyleBoxFlat_navline")
+theme_type_variation = &"NavLine"

@@ -2,23 +2,27 @@ extends Control
 
 # The line at the bottom of the screen: its colour, and the colour of the light beside it.
 const FEEDBACK_COLORS := {
-	"OK": Color(0.68, 0.93, 0.79),
-	"COK": Color(0.92, 0.84, 0.61),
-	"NOK": Color(0.85, 0.47, 0.51),
-	"INFO": Color(0.85, 0.93, 1.0),
+	"OK": Color("8fd3a5"),
+	"COK": Color("e9c46a"),
+	"NOK": Color("e5736d"),
+	"INFO": Color("a2a9b2"),
 }
-const ACCENT := Color(0.56, 0.85, 0.91)
 # Each team's colour on the team select cards, in NetworkManager.TEAM_NAMES order.
 const TEAM_COLORS := {
-	"team_red": Color(0.84, 0.46, 0.47),
-	"team_green": Color(0.65, 0.88, 0.69),
-	"team_blue": Color(0.43, 0.61, 0.85),
-	"team_gray": Color(0.72, 0.76, 0.82),
+	"team_red": Color("c8453f"),
+	"team_green": Color("3f9a5c"),
+	"team_blue": Color("3f78c8"),
+	"team_gray": Color("8b929b"),
 }
+
+# A place on a team that nobody has taken.
+const PLACE_EMPTY := Color("363b42")
 
 # The scene (index.tscn) marks every node this script needs with a unique name, so the layout can be moved
 # around in the editor without breaking the paths here.
 @onready var backdrop: ColorRect = %Backdrop
+@onready var arenas: Control = %Arenas
+@onready var _arenas_alpha: float = arenas.modulate.a # as set in the scene
 @onready var stage: MarginContainer = %Stage
 @onready var nav: HBoxContainer = %Nav
 @onready var nav_line: Panel = %NavLine
@@ -98,9 +102,6 @@ const JOIN_GAME_TAB_INDEX := 1
 const MINE_CATALOG_DIR := "res://Weapons/settings_mines/"
 const WEAPON_CATALOG_DIRS: Array[String] = ["res://Weapons/settings/"]
 const CRAFT_SCENE_PATH := "res://Crafts/Scenes/craft.tscn"
-# The menu's card (a panel with corner brackets), for the cards this script builds itself.
-const HUD_CARD := preload("res://UI/_scripts/hud_card.gd")
-
 
 
 var login_attempts: int = 0
@@ -220,6 +221,8 @@ func _ready() -> void:
 	login_timer.one_shot = true
 	btn_quit.pressed.connect(func(): _on_quit())
 	thumb_frame.resized.connect(_fit_thumb_frame)
+	# The Host button stands under the setup column, as wide as it is.
+	%SetupColumn.resized.connect(func(): btn_host.custom_minimum_size.x = %SetupColumn.size.x)
 	btn_settings.pressed.connect(func(): _toggle_info_panel(settings_group))
 	btn_credits.pressed.connect(func(): _toggle_info_panel(credits_group))
 	%btn_settings_back.pressed.connect(_leave_info_panel)
@@ -279,12 +282,13 @@ func _show_menu_notice() -> void:
 # --- Screens ----------------------------------------------------------------------------------------------------
 # One of these fills the stage at a time: login, the three main screens (one TabContainer, switched from the top
 # bar), team select, and the Settings / Credits panels. Those two remember what they covered and give it back.
-const STAGE_MARGIN_TOP := 22
+const STAGE_MARGIN_TOP := 32
 const SCREEN_SLIDE := 26
 var _return_panel: Control = null
 var _screen_tween: Tween
 var _screen_animated: Control
 var _backdrop_tween: Tween
+const SKY_BEHIND_CARDS := 0.7 # how much of the sky shows on the screens after login
 var _nav_tween: Tween
 
 
@@ -309,13 +313,18 @@ func _show_screen(screen: Control) -> void:
 	pilot_name.text = str(UserData.username)
 	%Logo.visible = screen != login_group # the login screen shows the title large, above its card
 	_refresh_nav(false)
-	# The grid runs at full strength behind the login card and the team cards, and is turned down behind the
-	# screens that are mostly text.
-	var level := 1.0 if screen == login_group or screen == team_select_group else 0.4
+	# The sky is behind every screen, dimmer once past the login screen; the arenas are for the login screen only.
+	var at_login := screen == login_group
+	%TopBar.self_modulate.a = 0.0 if at_login else 1.0
 	if _backdrop_tween:
 		_backdrop_tween.kill()
-	_backdrop_tween = create_tween()
-	_backdrop_tween.tween_property(backdrop.material, "shader_parameter/intensity", level, 0.9).set_trans(Tween.TRANS_SINE)
+	if at_login:
+		arenas.visible = true
+	_backdrop_tween = create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+	_backdrop_tween.tween_property(backdrop, "self_modulate:a", 1.0 if at_login else SKY_BEHIND_CARDS, 0.9)
+	_backdrop_tween.tween_property(arenas, "modulate:a", _arenas_alpha if at_login else 0.0, 0.9)
+	if not at_login:
+		_backdrop_tween.chain().tween_callback(arenas.hide) # which stops the slideshow
 
 
 # A screen arrives by fading in while sliding up a little. The slide is the stage's top margin, since the
@@ -397,7 +406,7 @@ func _place_nav_line(animate: bool) -> void:
 
 # The two lists use real column headings, sized by share so a long name can't push the others off.
 func _setup_lists() -> void:
-	var world_titles := ["ARENA", "AUTHOR", "GENRE", "", ""]
+	var world_titles := ["Arena", "Author", "Genre", "", ""]
 	var world_shares := [5, 3, 2, 1, 1]
 	world_list.columns = world_titles.size()
 	for i in world_titles.size():
@@ -405,7 +414,7 @@ func _setup_lists() -> void:
 		world_list.set_column_title_alignment(i, HORIZONTAL_ALIGNMENT_LEFT)
 		world_list.set_column_expand_ratio(i, world_shares[i])
 		world_list.set_column_clip_content(i, true)
-	var game_titles := ["ARENA", "HOSTED BY", "PILOTS", "DAY / NIGHT"]
+	var game_titles := ["Arena", "Hosted by", "Pilots", "Day / night"]
 	var game_shares := [4, 3, 2, 2]
 	for i in game_titles.size():
 		game_list.set_column_title(i, game_titles[i])
@@ -502,7 +511,7 @@ func _start_menu_music() -> void:
 func _add_version_label() -> void:
 	var version := str(ProjectSettings.get_setting("application/config/version", ""))
 	var label: Label = %VersionLabel
-	label.text = "V" + version
+	label.text = version
 	label.visible = not version.is_empty()
 
 
@@ -533,6 +542,7 @@ func _on_level_selected():
 		selected_map_title = selected.get_text(0)
 		selected_map_file_id = int(selected.get_meta("fil_id", -1))
 		_last_selected_map_file_id = selected_map_file_id
+		LoginSlideshow.remember_current(int(selected.get_meta("tan_id", -1)))
 		_show_map_details(selected)
 		_fill_bot_count_picker(NetworkManager.MAX_BOTS_PER_TEAM if selected.get_text(2) == LARGE_TEAMS_GENRE else NetworkManager.BOTS_PER_TEAM_USUAL)
 		_refresh_host_summary()
@@ -541,16 +551,16 @@ func _on_level_selected():
 # The line beside the Host button: what is about to be hosted.
 func _refresh_host_summary() -> void:
 	if selected_map_title == "":
-		host_summary.text = "[color=#8099b8]Pick an arena to host.[/color]"
+		host_summary.text = "[color=#a2a9b2]Pick an arena to host.[/color]"
 		return
 	var parts: Array[String] = []
 	for pair in [
-		["ARENA", selected_map_title],
-		["TEAM", host_team_picker.get_item_text(host_team_picker.selected) if host_team_picker.selected >= 0 else "-"],
-		["GAME", "Public" if public_game_check.button_pressed else "LAN only"],
-		["DROPS", _drops_summary()],
+		["Arena", selected_map_title],
+		["Team", host_team_picker.get_item_text(host_team_picker.selected) if host_team_picker.selected >= 0 else "-"],
+		["Game", "Public" if public_game_check.button_pressed else "LAN only"],
+		["Drops", _drops_summary()],
 	]:
-		parts.append("[color=#8099b8][font_size=14]%s[/font_size][/color]  [b]%s[/b]" % [pair[0], str(pair[1]).replace("[", "[lb]")])
+		parts.append("[color=#a2a9b2]%s[/color]  [b]%s[/b]" % [pair[0], str(pair[1]).replace("[", "[lb]")])
 	host_summary.text = "        ".join(parts)
 
 
@@ -573,13 +583,13 @@ func _show_map_details(row: TreeItem) -> void:
 	var description := str(row.get_meta("description", ""))
 	map_description.text = description if description != "" else "No description available."
 	map_title.text = row.get_text(0)
-	map_byline.text = "by %s   //   %s" % [row.get_text(1), row.get_text(2)]
+	map_byline.text = "%s, by %s" % [row.get_text(2), row.get_text(1)]
 	if row.get_meta("origin", "") == "Creative level":
-		map_byline.text += "   //   Community level"
+		map_byline.text += ", community level"
 	var size_w := int(row.get_meta("size_w", 0))
 	var size_d := int(row.get_meta("size_d", 0))
 	if size_w > 0 and size_d > 0:
-		map_byline.text += "   //   %d × %d m" % [size_w, size_d]
+		map_byline.text += ", %d × %d m" % [size_w, size_d]
 	var tan_id := int(row.get_meta("tan_id", -1))
 	_rating_tan_id = tan_id
 	_refresh_rating_buttons()
@@ -605,8 +615,8 @@ var _thumb_request_id: int = -1
 func _on_thumbnail_loaded(_result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	if response_code != 200:
 		return
-	var image := Image.new()
-	if image.load_png_from_buffer(body) != OK and image.load_jpg_from_buffer(body) != OK and image.load_webp_from_buffer(body) != OK:
+	var image := CreativeThumbnail.decode(body)
+	if image == null:
 		return
 	var texture := ImageTexture.create_from_image(image)
 	_thumb_cache[_thumb_request_id] = texture
@@ -636,20 +646,20 @@ func _show_game_details(row: TreeItem) -> void:
 	btn_join.disabled = row == null
 	if row == null:
 		join_title.text = "Select a game"
-		join_details.text = "[color=#8099b8]Pick a game from the list to see who is hosting and what is allowed.[/color]"
+		join_details.text = "[color=#a2a9b2]Pick a game from the list to see who is hosting and what is allowed.[/color]"
 		return
 	join_title.text = row.get_text(0)
 	var manifest: Dictionary = row.get_meta("manifest", {})
 	var lines: Array[String] = []
-	for pair in [["HOSTED BY", row.get_text(1)], ["PILOTS", row.get_text(2)], ["DAY / NIGHT", "On" if manifest.get("day_night", true) else "Off"]]:
-		lines.append("[color=#8099b8][font_size=14]%s[/font_size][/color]\n[b]%s[/b]\n" % [pair[0], str(pair[1]).replace("[", "[lb]")])
+	for pair in [["Hosted by", row.get_text(1)], ["Pilots", row.get_text(2)], ["Day / night", "On" if manifest.get("day_night", true) else "Off"]]:
+		lines.append("[color=#a2a9b2]%s[/color]\n[b]%s[/b]\n" % [pair[0], str(pair[1]).replace("[", "[lb]")])
 	var weapons: Array = manifest.get("weapons", [])
 	if not weapons.is_empty():
-		lines.append("[color=#8099b8][font_size=14]WEAPONS[/font_size][/color]\n%s" % ", ".join(weapons).replace("[", "[lb]"))
+		lines.append("[color=#a2a9b2]Weapons[/color]\n%s" % ", ".join(weapons).replace("[", "[lb]"))
 	join_details.text = "\n".join(lines)
 
 
-# One entry of the weapon / special / vehicle lists: a tick box drawn as a tag (ChipCheck in the theme).
+# One entry of the weapon / special / vehicle lists: a row in the grouped list (check_list.gd).
 # Built once from disk, not maintained by hand - drop a new .tres in any of
 # WEAPON_CATALOG_DIRS and it shows up here with no other changes needed.
 # default_available (see weapon_settings.gd) seeds each checkbox's starting
@@ -675,7 +685,7 @@ func _build_weapon_checklist() -> void:
 			var weapon_path := dir_path.path_join(file_name)
 			if not weapon_paths.has(weapon_path):
 				weapon_paths.append(weapon_path)
-	var group := loadout_list.add_group("WEAPONS")
+	var group := loadout_list.add_group("Weapons")
 	for weapon_path in weapon_paths:
 		var settings: WeaponSettings = load(weapon_path)
 		if settings:
@@ -700,7 +710,7 @@ func _craft_weapon_order() -> Array[String]:
 # built-in specials (SpecialCatalog) follow the mines in the same list, tagged
 # "special_id" instead of "mine_path", and start unticked.
 func _build_mine_checklist() -> void:
-	var group := loadout_list.add_group("SPECIALS")
+	var group := loadout_list.add_group("Specials")
 	for file_name in ResourceLoader.list_directory(MINE_CATALOG_DIR):
 		if file_name.ends_with("/") or not file_name.ends_with(".tres"):
 			continue
@@ -734,7 +744,7 @@ func _setup_setup_tabs() -> void:
 func _show_setup_page(index: int) -> void:
 	for i in setup_pages.size():
 		setup_pages[i].visible = i == index
-	setup_tabs[index].set_pressed_no_signal(true)
+		setup_tabs[i].set_pressed_no_signal(i == index)
 	# Just a quick fade on the page - the whole-stage slide (_animate_in) is for changing screens.
 	var page := setup_pages[index]
 	page.modulate.a = 0.0
@@ -743,7 +753,7 @@ func _show_setup_page(index: int) -> void:
 
 # What can drop, grouped the way the loot system thinks of it. Built from the LootManager's own tables, so a new
 # item dropped into a table shows up here with nothing else to change. Every item starts ticked.
-const DROP_GROUPS := ["CONSUMABLES", "WEAPON POWERUPS", "CRAFT POWERUPS", "WEAPON PICKUPS"]
+const DROP_GROUPS := ["Consumables", "Weapon powerups", "Craft powerups", "Weapon pickups"]
 const DROP_ICON_SIZE := 18
 
 
@@ -753,15 +763,15 @@ func _build_drops_checklist() -> void:
 	for group in DROP_GROUPS:
 		grouped[group] = []
 	if manager.consumables:
-		grouped["CONSUMABLES"].append_array(manager.consumables.items)
+		grouped["Consumables"].append_array(manager.consumables.items)
 	if manager.powerups:
 		for item in manager.powerups.items:
 			if item is WeaponPickup:
-				grouped["WEAPON PICKUPS"].append(item)
+				grouped["Weapon pickups"].append(item)
 			elif item is Powerup and item.has_weapon_changes():
-				grouped["WEAPON POWERUPS"].append(item)
+				grouped["Weapon powerups"].append(item)
 			elif item != null:
-				grouped["CRAFT POWERUPS"].append(item)
+				grouped["Craft powerups"].append(item)
 	manager.free()
 	for group_name in DROP_GROUPS:
 		if grouped[group_name].is_empty():
@@ -826,7 +836,9 @@ func _refresh_drop_availability() -> void:
 		lines.append("Drops are set to None: nothing drops in this game.")
 	else:
 		for why in missing:
-			lines.append("Not dropping (%s): %s." % [why, ", ".join(missing[why])])
+			lines.append("%s (%s)" % [", ".join(missing[why]), why])
+		if not lines.is_empty():
+			lines = ["Not dropping: %s." % "; ".join(lines)]
 	_drops_note.text = "\n".join(lines)
 	_drops_note.visible = not lines.is_empty()
 	_refresh_host_summary()
@@ -1006,9 +1018,9 @@ func _load_host_settings() -> void:
 
 
 # --- Presets (match_presets.gd): the preset picker and its buttons above the tabs --------------------------------------------------
-# The picker loads one (all three tabs; your team stays) and marks it "Name *" once anything is changed. NEW saves the
-# tabs as a new preset (asks for a name), SAVE writes them over the loaded one, DELETE removes it (two clicks).
-# While a name is being typed, the clicked button reads OK and the next one CANCEL. Every button has a fixed width,
+# The picker loads one (all three tabs; your team stays) and marks it "Name *" once anything is changed. New saves the
+# tabs as a new preset (asks for a name), Save writes them over the loaded one, Delete removes it (two clicks).
+# While a name is being typed, the clicked button reads OK and the next one Cancel. Every button has a fixed width,
 # so changing labels never moves the screen.
 
 var _applying_setup := false
@@ -1029,7 +1041,7 @@ func _setup_presets() -> void:
 		_preset_snapshot = _preset_view()
 	# The three share their row equally: the same minimum width (fits any of their labels) keeps the thirds equal.
 	for button in [%btn_preset_new, %btn_preset_save, %btn_preset_delete]:
-		_fix_width(button, ["NEW", "SAVE", "DELETE", "OK", "CANCEL", "SURE?"])
+		_fix_width(button, ["New", "Save", "Delete", "OK", "Cancel", "Sure?"])
 	# The name field takes the picker's place: same height, so the row doesn't grow or shrink either.
 	var row_height := maxf(preset_picker.get_combined_minimum_size().y, preset_name_edit.get_combined_minimum_size().y)
 	preset_picker.custom_minimum_size.y = row_height
@@ -1111,7 +1123,7 @@ func _refresh_preset_marker() -> void:
 		%btn_preset_delete.disabled = _preset_name == ""
 
 
-# NEW and SAVE. While naming, the button that started it is OK and the one after it is CANCEL.
+# New and Save. While naming, the button that started it is OK and the one after it is Cancel.
 var _naming_ok: Button
 
 
@@ -1136,13 +1148,13 @@ func _begin_preset_naming(ok_button: Button) -> void:
 	preset_name_edit.text = ""
 	preset_name_edit.grab_focus()
 	ok_button.text = "OK"
-	# CANCEL goes on the button right after OK.
+	# Cancel goes on the button right after OK.
 	if ok_button == %btn_preset_new:
-		%btn_preset_save.text = "CANCEL"
+		%btn_preset_save.text = "Cancel"
 		%btn_preset_delete.disabled = true
 	else:
 		%btn_preset_new.disabled = true
-		%btn_preset_delete.text = "CANCEL"
+		%btn_preset_delete.text = "Cancel"
 		%btn_preset_delete.disabled = false
 
 
@@ -1152,7 +1164,7 @@ func _finish_preset_naming(text: String) -> void:
 		_end_preset_naming()
 		return
 	if MatchPresets.exists(preset_name):
-		set_ui_feedback("There is already a preset called \"%s\" - load it and SAVE to change it." % preset_name, "COK")
+		set_ui_feedback("There is already a preset called \"%s\" - load it and press Save to change it." % preset_name, "COK")
 		return
 	_save_preset(preset_name)
 
@@ -1172,28 +1184,28 @@ func _end_preset_naming() -> void:
 	_naming_preset = false
 	preset_name_edit.visible = false
 	preset_picker.visible = true
-	%btn_preset_new.text = "NEW"
-	%btn_preset_save.text = "SAVE"
-	%btn_preset_delete.text = "DELETE"
+	%btn_preset_new.text = "New"
+	%btn_preset_save.text = "Save"
+	%btn_preset_delete.text = "Delete"
 	%btn_preset_new.disabled = false
 	_fill_preset_picker()
 
 
 func _on_preset_delete() -> void:
 	if _naming_preset:
-		_end_preset_naming() # it's CANCEL while SAVE is naming a preset
+		_end_preset_naming() # it's Cancel while Save is naming a preset
 		return
 	if _preset_name == "":
 		return
 	if not _delete_armed:
 		_delete_armed = true
-		%btn_preset_delete.text = "SURE?"
+		%btn_preset_delete.text = "Sure?"
 		get_tree().create_timer(3.0).timeout.connect(func() -> void:
 			_delete_armed = false
-			%btn_preset_delete.text = "DELETE")
+			%btn_preset_delete.text = "Delete")
 		return
 	_delete_armed = false
-	%btn_preset_delete.text = "DELETE"
+	%btn_preset_delete.text = "Delete"
 	var gone := _preset_name
 	MatchPresets.delete(gone)
 	_preset_name = ""
@@ -1261,6 +1273,7 @@ func _on_player_registered(peer_id: int, _team: String) -> void:
 func _on_team_request_rejected(reason: String) -> void:
 	set_ui_feedback(reason, "NOK")
 	team_select_feedback.text = reason
+	team_select_feedback.visible = true
 
 
 # Rebuilt from scratch on every roster change rather than patched in place -
@@ -1309,7 +1322,7 @@ func _build_craft_checklist() -> void:
 	# Nothing to choose between with a single craft in the game.
 	if CraftCatalog.DEFS.size() <= 1:
 		return
-	var group := loadout_list.add_group("VEHICLES ALLOWED", true)
+	var group := loadout_list.add_group("Vehicles allowed", true)
 	for def in CraftCatalog.DEFS:
 		loadout_list.add_entry(group, def.display_name, "craft_id", String(def.id), def.description)
 	loadout_list.changed.connect(_refresh_host_picker)
@@ -1329,6 +1342,7 @@ func _refresh_host_picker() -> void:
 		if _checked_craft_ids().has(def.id):
 			defs.append(def)
 	_fill_vehicle_picker(_host_picker, host_vehicle_row, defs)
+	%HostVehicleLine.visible = host_vehicle_row.visible
 
 
 func _build_team_roster() -> void:
@@ -1351,60 +1365,69 @@ func _build_team_roster() -> void:
 				if shown.is_empty():
 					shown = "Peer %d" % peer_id
 				members.append(shown + " (you)" if peer_id == my_id else shown)
-		var color: Color = TEAM_COLORS.get(team, ACCENT)
+		var color: Color = TEAM_COLORS[team]
 		# Bots never fill a team (see NetworkManager._team_count); they are listed after the pilots.
 		var full := members.size() >= NetworkManager.MAX_PLAYERS_PER_TEAM
-		# One card a team, in the team's colour: its name, how full it is, who is on it, and the way in.
-		var card: PanelContainer = HUD_CARD.new()
-		card.accent = color
+		# One card a team: its name, how full it is, who is on it, and the way in.
+		var card := PanelContainer.new()
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var body := VBoxContainer.new()
-		body.add_theme_constant_override("separation", 8)
+		body.add_theme_constant_override("separation", 16)
 		card.add_child(body)
+		var head := HBoxContainer.new()
+		body.add_child(head)
+		var team_name := team.trim_prefix("team_").capitalize()
 		var name_label := Label.new()
 		name_label.theme_type_variation = &"TitleLabel"
-		name_label.add_theme_font_size_override("font_size", 24)
-		name_label.add_theme_color_override("font_color", color)
-		name_label.text = team.trim_prefix("team_").to_upper()
-		body.add_child(name_label)
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_label.text = team_name
+		head.add_child(name_label)
 		var count := Label.new()
-		count.theme_type_variation = &"CapsLabel"
-		count.text = "%d / %d PILOTS" % [members.size(), NetworkManager.MAX_PLAYERS_PER_TEAM]
-		body.add_child(count)
-		var fill := ProgressBar.new()
-		fill.show_percentage = false
-		fill.custom_minimum_size = Vector2(0, 5)
-		fill.max_value = NetworkManager.MAX_PLAYERS_PER_TEAM
-		fill.value = members.size()
-		var fill_style := StyleBoxFlat.new()
-		fill_style.bg_color = color
-		fill.add_theme_stylebox_override("fill", fill_style)
-		body.add_child(fill)
-		var list := Label.new()
-		list.size_flags_vertical = Control.SIZE_EXPAND_FILL if bot_names.is_empty() else Control.SIZE_SHRINK_BEGIN
-		list.text = "\n".join(members) if not members.is_empty() else ("Nobody yet" if bot_names.is_empty() else "No pilots yet")
-		if members.is_empty():
-			list.theme_type_variation = &"DimLabel"
+		count.theme_type_variation = &"DimLabel"
+		count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		count.text = "%d / %d pilots" % [members.size(), NetworkManager.MAX_PLAYERS_PER_TEAM]
+		head.add_child(count)
+		# A bar a place, in the team's color where it is taken.
+		var places := HBoxContainer.new()
+		places.add_theme_constant_override("separation", 6)
+		for i in NetworkManager.MAX_PLAYERS_PER_TEAM:
+			var place := ColorRect.new()
+			place.custom_minimum_size = Vector2(0, 8)
+			place.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			place.color = color if i < members.size() else PLACE_EMPTY
+			places.add_child(place)
+		body.add_child(places)
+		var list := VBoxContainer.new()
+		list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		list.add_theme_constant_override("separation", 6)
 		body.add_child(list)
-		# The bots, under the pilots and dimmer, by name.
-		if not bot_names.is_empty():
-			var bot_list := Label.new()
-			bot_list.theme_type_variation = &"DimLabel"
-			bot_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-			bot_list.text = "\n".join(bot_names)
-			body.add_child(bot_list)
+		if members.is_empty():
+			_add_roster_name(list, "Nobody yet" if bot_names.is_empty() else "No pilots yet", true)
+		for member in members:
+			_add_roster_name(list, member, false)
+		for bot_name in bot_names:
+			_add_roster_name(list, bot_name, true)
 		var join_button := Button.new()
-		join_button.text = "FULL" if full else "JOIN"
+		join_button.text = "Full" if full else "Join " + team_name
 		join_button.focus_mode = Control.FOCUS_NONE
-		join_button.custom_minimum_size = Vector2(0, 46)
+		join_button.custom_minimum_size = Vector2(0, 56)
 		join_button.disabled = full
 		join_button.pressed.connect(_on_team_join_pressed.bind(team))
 		body.add_child(join_button)
 		team_roster.add_child(card)
 
 
+func _add_roster_name(list: Control, shown: String, dim: bool) -> void:
+	var label := Label.new()
+	label.text = shown
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	if dim:
+		label.theme_type_variation = &"DimLabel"
+	list.add_child(label)
+
+
 func _on_team_join_pressed(team: String) -> void:
-	team_select_feedback.text = ""
+	team_select_feedback.visible = false
 	set_ui_feedback("Requesting %s..." % team.trim_prefix("team_").capitalize(), "INFO")
 	NetworkManager.request_team(team)
 
@@ -1562,8 +1585,7 @@ func _build_level_filters() -> void:
 		bar.add_child(filter)
 	# The list is fetched at login; levels approved since then show up on a refresh.
 	var refresh := Button.new()
-	refresh.text = "REFRESH"
-	refresh.theme_type_variation = &"GhostButton"
+	refresh.text = "Refresh"
 	refresh.focus_mode = Control.FOCUS_NONE
 	refresh.pressed.connect(func(): getLevels())
 	bar.add_child(refresh)
@@ -1596,6 +1618,7 @@ func _select_item_text(picker: OptionButton, text: String) -> void:
 
 func populate_levels_tree(response_data):
 	_level_rows = response_data.data
+	LoginSlideshow.remember_popular(_level_rows)
 	# Genres come from what the server actually lists, keeping the current pick if it is still there
 	# (on the first fill, the one saved from last time).
 	var picked := _genre_filter.get_item_text(_genre_filter.selected) if _genre_filter.selected > 0 else ""
@@ -1754,7 +1777,6 @@ func _make_rating_button(icon: Texture2D, tooltip: String, value: int) -> Button
 	button.toggle_mode = true
 	button.tooltip_text = tooltip
 	button.focus_mode = Control.FOCUS_NONE
-	button.theme_type_variation = &"GhostButton"
 	button.add_theme_constant_override("icon_max_width", RATING_ICON_WIDTH)
 	button.pressed.connect(func(): _rate_selected_map(value))
 	return button

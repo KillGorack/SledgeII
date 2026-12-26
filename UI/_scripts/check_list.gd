@@ -4,7 +4,7 @@ class_name CheckList
 # A grouped list of checkboxes for the host screen (weapons, specials, vehicles, drops). A Tree, so it looks like the
 # arena list next to it and scrolls by itself however long it gets.
 #
-#   WEAPONS            <- group header: its box ticks/unticks the whole group, and shows "some" when it's mixed
+#   Weapons            <- group header: its box ticks/unticks the whole group, and shows "some" when it's mixed
 #     [x] MK IV
 #     [ ] Plasma
 #
@@ -17,12 +17,12 @@ signal changed
 
 const ICON_SIZE := 20
 const ROW_SPACING := 3
-# Ticked rows: a band in the screen's accent color (index.gd ACCENT) and bright text. Unticked: the chips' dim text.
-const ON_BAND := Color(0.56, 0.85, 0.91, 0.22)
-const ON_TEXT := Color(0.92, 0.98, 1.0)
-const OFF_TEXT := Color(0.5, 0.6, 0.72)
-# The theme's checkbox art lives on the chip style; borrowed so the list matches the rest of the screen.
-const ART_FROM := &"ChipCheck"
+# Ticked rows: a lighter band and bright text. Unticked: dim text.
+const ON_BAND := Color("272b30")
+const ON_TEXT := Color("eceef0")
+const OFF_TEXT := Color("a2a9b2")
+# The theme's checkbox art, borrowed so the list matches the rest of the screen.
+const ART_FROM := &"CheckBox"
 
 var _root: TreeItem
 # Where the mouse last was over the list, for the hover card's title.
@@ -40,8 +40,8 @@ func _ready() -> void:
 	add_theme_constant_override("v_separation", ROW_SPACING)
 	for icon_name in ["checked", "unchecked", "checked_disabled", "unchecked_disabled"]:
 		add_theme_icon_override(icon_name, get_theme_icon(icon_name, ART_FROM))
-	add_theme_icon_override("indeterminate", _indeterminate_icon())
-	add_theme_icon_override("indeterminate_disabled", _indeterminate_icon())
+	for icon_name in ["indeterminate", "indeterminate_disabled"]:
+		add_theme_icon_override(icon_name, get_theme_icon("indeterminate", ART_FROM))
 	if _root == null:
 		_root = create_item()
 	gui_input.connect(_on_gui_input)
@@ -55,9 +55,7 @@ func add_group(title: String, keep_one: bool = false) -> TreeItem:
 	group.set_cell_mode(0, TreeItem.CELL_MODE_CHECK)
 	group.set_editable(0, true)
 	group.set_text(0, title)
-	group.set_custom_color(0, get_theme_color("font_color", &"CapsLabel"))
-	group.set_custom_font(0, get_theme_font("font", &"CapsLabel"))
-	group.set_custom_font_size(0, get_theme_font_size("font_size", &"CapsLabel"))
+	group.set_custom_font(0, get_theme_font("font", &"StrongLabel"))
 	group.set_meta("group", true)
 	group.set_meta("keep_one", keep_one)
 	return group
@@ -295,27 +293,3 @@ func _refresh_all() -> void:
 		return
 	for group in _root.get_children():
 		_refresh_group(group)
-
-
-# The theme has no "some ticked" box, so one is made from its empty box with a bar across the middle.
-func _indeterminate_icon() -> Texture2D:
-	var base := get_theme_icon("unchecked", ART_FROM)
-	if base == null:
-		return null
-	var image := base.get_image()
-	if image == null:
-		return base
-	image = image.duplicate()
-	if image.is_compressed():
-		image.decompress()
-	image.convert(Image.FORMAT_RGBA8)
-	var w := image.get_width()
-	var h := image.get_height()
-	var bar := get_theme_color("font_color", ART_FROM)
-	@warning_ignore("integer_division")
-	var thickness := maxi(2, h / 7)
-	@warning_ignore("integer_division")
-	for y in range(h / 2 - thickness / 2, h / 2 - thickness / 2 + thickness):
-		for x in range(int(w * 0.28), int(w * 0.72)):
-			image.set_pixel(x, y, bar)
-	return ImageTexture.create_from_image(image)

@@ -20,11 +20,13 @@ const ASSETS := [
 	{"what": "Tornado wind: \"Blowind Wind\" (edited to loop)", "who": "Roloxi, Freesound.org", "license": "CC BY 4.0", "url": "https://freesound.org/people/roloxi/sounds/666847"},
 	{"what": "Engine hum: \"SpaceShip_Engine_Large_Loop_00\" (edited to loop)", "who": "LittleRobotSoundFactory, Freesound.org", "license": "CC BY 4.0", "url": "https://freesound.org/people/LittleRobotSoundFactory/sounds/270539"},
 	{"what": "Menu music: \"Break The Line\" (Uppbeat license code HYHE2XELUFQRVHCC)", "who": "Abbynoise, Uppbeat", "license": "Uppbeat free license", "url": "https://uppbeat.io/c/abbynoise"},
+	{"what": "Smoke: \"WispySmoke02\" (edited)", "who": "Unity Labs Paris", "license": "CC0", "url": "https://unity.com/blog/engine-platform/free-vfx-image-sequences-flipbooks"},
 	{"what": "Powerup icons (adapted into 3D medallions): feather, anchor, shield, diamond, lightning, arrows", "who": "SVG Repo: Icons8, joypixels, primefaces, Orchid, zest, ShopWare", "license": "MIT", "url": "https://www.svgrepo.com"},
 	{"what": "Discord Rich Presence addon", "who": "SlayHorizon", "license": "MIT", "url": "https://github.com/SlayHorizon/discord-rich-presence-godot"},
 	{"what": "Map rating icons: thumbs-up, thumbs-down", "who": "Lucide Contributors", "license": "ISC", "url": "https://lucide.dev"},
-	{"what": "Menu font: Orbitron", "who": "The Orbitron Project Authors", "license": "SIL OFL 1.1", "url": "https://github.com/theleagueof/orbitron"},
-	{"what": "Menu font: Rajdhani", "who": "Indian Type Foundry", "license": "SIL OFL 1.1", "url": "https://fonts.google.com/specimen/Rajdhani"},
+	{"what": "Menu fonts: Barlow, Barlow Condensed", "who": "The Barlow Project Authors", "license": "SIL OFL 1.1", "url": "https://github.com/jpt/barlow"},
+	{"what": "Match display font: Orbitron", "who": "The Orbitron Project Authors", "license": "SIL OFL 1.1", "url": "https://github.com/theleagueof/orbitron"},
+	{"what": "Match display font: Rajdhani", "who": "Indian Type Foundry", "license": "SIL OFL 1.1", "url": "https://fonts.google.com/specimen/Rajdhani"},
 ]
 
 const ENGINE := [
@@ -32,16 +34,15 @@ const ENGINE := [
 	{"what": "Jolt Physics", "license": "MIT license", "url": "https://github.com/jrouwe/JoltPhysics"},
 ]
 
-const HEADER_BG := "#45e0ff22"
-const LINK_COLOR := "#45e0ff"
-const TITLE_SIZE := 30
+const HEADER_BG := "#272b30"
+const TITLE_SIZE := 28
 const SECTION_SIZE := 20
 
 
 static func text() -> String:
 	var version := str(ProjectSettings.get_setting("application/config/version", ""))
 	var out: Array[String] = []
-	out.append("[font_size=%d][b]Sledge 2[/b][/font_size]%s" % [TITLE_SIZE, ("   [color=#9aa]v" + version + "[/color]") if version != "" else ""])
+	out.append("[font_size=%d][b]Sledge 2[/b][/font_size]%s" % [TITLE_SIZE, ("   [color=#a2a9b2]v" + version + "[/color]") if version != "" else ""])
 	out.append("Made by [b]KillGorack[/b]")
 	out.append("")
 	out.append(_section("Community levels"))
@@ -71,7 +72,10 @@ static func _section(title: String) -> String:
 
 
 static func _link(label: String, url: String) -> String:
-	return "[color=%s][url=%s]%s[/url][/color]" % [LINK_COLOR, url, label] if url != "" else label
+	if url == "":
+		return label
+	var accent := (load("res://UI/theme/sledge_theme.tres") as Theme).get_color(&"accent", &"Menu")
+	return "[color=#%s][url=%s]%s[/url][/color]" % [accent.to_html(false), url, label]
 
 
 # A BBCode table. The first row is the header; `ratios` sets each column's share of the width.
